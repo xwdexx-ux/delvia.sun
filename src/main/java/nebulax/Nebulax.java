@@ -388,16 +388,11 @@ public class Nebulax implements ClientModInitializer {
         return r[2] > 0 && inside(mx, my, r[0], r[1], r[2], r[3]);
     }
 
-    // Logo: cx is the center, top is the upper edge (12x10)
+    // Logo: smooth flat "A" texture (generated in build.gradle); cx is the center, top is the upper edge
+    static final Identifier LOGO = Identifier.of("nebulax", "textures/gui/logo.png");
+
     static void logo(DrawContext ctx, int cx, int top) {
-        for (int i = 0; i < 10; i++) {
-            int half = 2 + i / 2;
-            if (i < 4) ctx.fill(cx - half, top + i, cx + half, top + i + 1, PURPLE);
-            else {
-                ctx.fill(cx - half, top + i, cx - half + 3, top + i + 1, PURPLE);
-                ctx.fill(cx + half - 3, top + i, cx + half, top + i + 1, PURPLE);
-            }
-        }
+        sprite(ctx, LOGO, cx, top + 5, 13, PURPLE);
     }
 
     static final int[][] TICK = {{2, 5}, {3, 6}, {4, 7}, {5, 6}, {6, 5}, {7, 4}, {8, 3}};
@@ -1391,8 +1386,8 @@ public class Nebulax implements ClientModInitializer {
     }
 
     static class Editor extends Screen {
-        private static final int SP = 130;
-        private int tab = 1, rsX;
+        private static final int SP = 130, DW = 360, DH = 225, ROW = 27, CH = 22;
+        private int tab = 1, rsX, page = 0;
         private Mod settingsMod, dragMod, resizeMod;
         private Setting sliding;
         private double restX, restY;
@@ -1409,33 +1404,38 @@ public class Nebulax implements ClientModInitializer {
             search = new TextFieldWidget(textRenderer, 0, 0, 52, 12, Text.literal("Search"));
             search.setDrawsBackground(false);
             search.setMaxLength(24);
-            search.setPlaceholder(Text.literal("Search..."));
             search.setText(query);
             search.setChangedListener(s -> { query = s.trim().toLowerCase(); scroll = 0; });
             addDrawableChild(search);
         }
 
-        // окно занимает ~66% x 68% экрана, как у Pulse
-        private int W() { return Math.max(330, Math.min(420, (int) (width * 0.55))); }
-        private int H() { return Math.max(200, Math.min(270, (int) (height * 0.58))); }
-        private int colW() { return (W() - 18) / 2; }
-        private int left() { return width / 2 - W() / 2; }
-        private int top() { return Math.max(2, height / 2 - H() / 2); }
+        // the window is drawn at a fixed share of the screen (about 46% of its height, like Pulse)
+        private float k() { return Math.max(0.5f, Math.min(3f, 0.46f * height / DH)); }
+        private int vw() { return (int) (width / k()); }
+        private int vh() { return (int) (height / k()); }
+        private int W() { return DW; }
+        private int H() { return DH; }
+        private int colW() { return (DW - 18) / 2; }
+        private int left() { return vw() / 2 - DW / 2; }
+        private int top() { return vh() / 2 - DH / 2; }
         private int cardX(int n) { return left() + 6 + n % 2 * (colW() + 6); }
-        private int cardY(int n) { return top() + 32 + n / 2 * 26; }
-        private int tabX(int k) {
-            int x = left() + 62;
-            for (int i = 0; i < k; i++) x += textRenderer.getWidth(t(TABS[i])) + 8;
+        private int cardY(int n) { return top() + 34 + n / 2 * ROW; }
+        private int tabX(int idx) {
+            int x = left() + 32;
+            for (int i = 0; i < idx; i++) x += textRenderer.getWidth(t(TABS[i])) + 10;
             return x;
         }
-        private int cap() { return Math.max(2, (H() - 38) / 26 * 2); }
+        private int cap() { return Math.max(1, (DH - 34 - 28) / ROW) * 2; }
         private int spX() {
             int x = left();
-            return x - SP - 4 >= 2 ? x - SP - 4 : Math.min(width - SP - 2, x + W() + 4);
+            return x - SP - 4 >= 2 ? x - SP - 4 : Math.min(vw() - SP - 2, x + DW + 4);
         }
-        private int spY(Mod m) { return Math.max(2, Math.min(top(), height - panelH(m) - 2)); }
+        private int spY(Mod m) { return Math.max(2, Math.min(top(), vh() - panelH(m) - 2)); }
+        private int barX() { return left() + DW / 2 - (5 * 22 + 6) / 2; }
+        private int barY() { return top() + DH - 26; }
         private List<Mod> list() {
             List<Mod> l = new ArrayList<>();
+            if (query.isEmpty() && page != 0) return l;
             for (Mod m : MODS) {
                 if (query.isEmpty() ? m.tab == tab : tr(m.name).toLowerCase().contains(query)) l.add(m);
             }
@@ -1445,6 +1445,32 @@ public class Nebulax implements ClientModInitializer {
             return mx >= x && mx < x + w && my >= y && my < y + h;
         }
 
+        private void icon(DrawContext ctx, int i, int cx, int cy, int c) {
+            switch (i) {
+                case 0 -> {
+                    for (int r = 0; r < 3; r++) {
+                        ctx.fill(cx - 5, cy - 4 + r * 4, cx + 5, cy - 3 + r * 4, c);
+                        ctx.fill(cx - 3 + r * 3, cy - 5 + r * 4, cx - 1 + r * 3, cy - 2 + r * 4, c);
+                    }
+                }
+                case 1 -> {
+                    for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) round(ctx, cx - 5 + a * 6, cy - 5 + b * 6, 4, 4, 1, c);
+                }
+                case 2 -> {
+                    round(ctx, cx - 2, cy - 5, 4, 4, 2, c);
+                    round(ctx, cx - 4, cy, 8, 5, 2, c);
+                }
+                case 3 -> {
+                    round(ctx, cx - 5, cy - 4, 10, 8, 2, c);
+                    ctx.fill(cx - 5, cy - 2, cx + 5, cy - 1, 0xFF120F1C);
+                }
+                default -> {
+                    round(ctx, cx - 4, cy - 4, 8, 8, 4, c);
+                    round(ctx, cx - 2, cy - 2, 4, 4, 2, 0xFF120F1C);
+                }
+            }
+        }
+
         @Override
         public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         }
@@ -1452,37 +1478,57 @@ public class Nebulax implements ClientModInitializer {
         @Override
         public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
             draw(ctx);
-            int x = left(), y = top(), W = W(), cw = colW();
-            round(ctx, x, y, W, H(), 10, PANEL);
-            logo(ctx, x + 14, y + 8);
-            ctx.drawText(textRenderer, t("Nebulax"), x + 24, y + 9, WHITE, false);
-            for (int k = 0; k < TABS.length; k++) {
-                int tx = tabX(k), tw = textRenderer.getWidth(t(TABS[k]));
-                boolean sel = k == tab && query.isEmpty();
-                ctx.drawText(textRenderer, t(TABS[k]), tx, y + 9, sel ? WHITE : GREY, false);
-                if (sel) ctx.fill(tx, y + 20, tx + tw, y + 21, PURPLE);
+            float k = k();
+            var mt = ctx.getMatrices();
+            mt.pushMatrix();
+            mt.scale(k, k);
+            int x = left(), y = top(), W = DW, cw = colW();
+            round(ctx, x, y, W, DH, 10, PANEL);
+            logo(ctx, x + 14, y + 9);
+            for (int i = 0; i < TABS.length; i++) {
+                int tx = tabX(i);
+                boolean sel = i == tab && query.isEmpty() && page == 0;
+                ctx.drawText(textRenderer, t(TABS[i]), tx, y + 10, sel ? WHITE : GREY, false);
             }
-            int sx = x + W - 70;
-            round(ctx, sx, y + 5, 62, 16, 7, CARD_OFF);
-            search.setX(sx + 7);
-            search.setY(y + 7);
-            search.render(ctx, mouseX, mouseY, delta);
-            ctx.fill(x + 6, y + 26, x + W - 6, y + 27, 0xFF2A2638);
+            int sx = x + W - 100;
+            round(ctx, sx, y + 6, 70, 16, 7, CARD_OFF);
+            String typed = search.getText();
+            if (typed.isEmpty() && !search.isFocused()) {
+                ctx.drawText(textRenderer, t("Search..."), sx + 8, y + 10, GREY, false);
+            } else {
+                String shown = typed;
+                while (shown.length() > 1 && textRenderer.getWidth(t(shown)) > 50) shown = shown.substring(1);
+                ctx.drawText(textRenderer, t(shown), sx + 8, y + 10, WHITE, false);
+                if (search.isFocused() && (System.currentTimeMillis() / 500) % 2 == 0) {
+                    int cx = sx + 9 + textRenderer.getWidth(t(shown));
+                    ctx.fill(cx, y + 9, cx + 1, y + 19, WHITE);
+                }
+            }
+            round(ctx, x + W - 24, y + 5, 18, 18, 9, CARD_ON);
+            logo(ctx, x + W - 15, y + 9);
             List<Mod> list = list();
             if (list.isEmpty()) {
-                ctx.drawText(textRenderer, t(query.isEmpty() ? "Coming soon" : "Nothing found"), x + 10, y + 38, GREY, false);
+                ctx.drawText(textRenderer, t(query.isEmpty() ? "Coming soon" : "Nothing found"), x + 12, y + 42, GREY, false);
             }
             for (int n = 0; n < cap() && n + scroll * 2 < list.size(); n++) {
                 Mod m = list.get(n + scroll * 2);
                 int rx = cardX(n), ry = cardY(n);
-                round(ctx, rx, ry, cw, 22, 7, m.on ? CARD_ON : CARD_OFF);
+                round(ctx, rx, ry, cw, CH, 7, m.on ? CARD_ON : CARD_OFF);
                 ctx.drawText(textRenderer, t(m.name), rx + 8, ry + 8, m.on ? WHITE : GREY, false);
                 if (m.settings.length > 0) {
                     ctx.drawText(textRenderer, t("..."), rx + cw - 44, ry + 5, settingsMod == m ? PURPLE : WHITE, false);
                 }
-                checkbox(ctx, rx + cw - 20, ry + 6, m.on);
+                toggle(ctx, rx + cw - 28, ry + 6, m.on);
+            }
+            int bx = barX(), by = barY();
+            round(ctx, bx, by, 5 * 22 + 6, 22, 8, CARD_OFF);
+            for (int i = 0; i < 5; i++) {
+                int ix = bx + 3 + i * 22;
+                if (i == page) round(ctx, ix, by + 2, 18, 18, 6, SW_ON);
+                icon(ctx, i, ix + 9, by + 11, i == page ? WHITE : GREY);
             }
             if (settingsMod != null) renderSettings(ctx, spX(), spY(settingsMod));
+            mt.popMatrix();
         }
 
         private void renderSettings(DrawContext ctx, int sx, int sy) {
@@ -1522,11 +1568,18 @@ public class Nebulax implements ClientModInitializer {
 
         @Override
         public boolean mouseClicked(Click click, boolean doubled) {
-            double mx = click.x(), my = click.y();
+            double rmx = click.x(), rmy = click.y();
             if (click.button() != 0) return false;
+            float k = k();
+            double mx = rmx / k, my = rmy / k;
             int x = left(), y = top();
-            boolean inSearch = in(mx, my, x + W() - 70, y + 5, 62, 16);
-            if (!inSearch && search != null) search.setFocused(false);
+            boolean inSearch = in(mx, my, x + W() - 100, y + 6, 70, 16);
+            if (inSearch) {
+                setFocused(search);
+                search.setFocused(true);
+                return true;
+            }
+            if (search != null) search.setFocused(false);
             if (settingsMod != null && in(mx, my, spX(), spY(settingsMod), SP, panelH(settingsMod))) {
                 int[] ys = rowYs(settingsMod);
                 int spy = spY(settingsMod);
@@ -1541,11 +1594,20 @@ public class Nebulax implements ClientModInitializer {
                 }
                 return true;
             }
-            if (inSearch) return super.mouseClicked(click, doubled);
             if (in(mx, my, x, y, W(), H())) {
-                for (int k = 0; k < TABS.length; k++) {
-                    if (in(mx, my, tabX(k) - 3, y + 2, textRenderer.getWidth(t(TABS[k])) + 6, 22)) {
-                        tab = k;
+                for (int i = 0; i < TABS.length; i++) {
+                    if (in(mx, my, tabX(i) - 3, y + 2, textRenderer.getWidth(t(TABS[i])) + 6, 22)) {
+                        tab = i;
+                        page = 0;
+                        scroll = 0;
+                        settingsMod = null;
+                        query = "";
+                        search.setText("");
+                    }
+                }
+                for (int i = 0; i < 5; i++) {
+                    if (in(mx, my, barX() + 3 + i * 22, barY() + 2, 18, 18)) {
+                        page = i;
                         scroll = 0;
                         settingsMod = null;
                         query = "";
@@ -1557,8 +1619,8 @@ public class Nebulax implements ClientModInitializer {
                 for (int n = 0; n < cap() && n + scroll * 2 < list.size(); n++) {
                     Mod m = list.get(n + scroll * 2);
                     int rx = cardX(n), ry = cardY(n);
-                    if (!in(mx, my, rx, ry, cw, 22)) continue;
-                    if (m.settings.length > 0 && mx >= rx + cw - 52 && mx < rx + cw - 26) {
+                    if (!in(mx, my, rx, ry, cw, CH)) continue;
+                    if (m.settings.length > 0 && mx >= rx + cw - 52 && mx < rx + cw - 30) {
                         settingsMod = settingsMod == m ? null : m;
                     } else {
                         m.on = !m.on;
@@ -1569,18 +1631,18 @@ public class Nebulax implements ClientModInitializer {
             }
             for (Mod m : MODS) {
                 if (!m.hud || !m.movable || !m.on || m.box[2] <= 0) continue;
-                if (hit(m.xb, mx, my)) {
+                if (hit(m.xb, rmx, rmy)) {
                     m.on = false;
                     save();
                     return true;
                 }
-                if (hit(m.hb, mx, my)) {
+                if (hit(m.hb, rmx, rmy)) {
                     resizeMod = m;
                     rsX = m.box[0];
                     return true;
                 }
             }
-            Mod g = at(mx, my);
+            Mod g = at(rmx, rmy);
             if (g != null) {
                 dragMod = g;
                 restX = 0;
@@ -1600,7 +1662,7 @@ public class Nebulax implements ClientModInitializer {
         @Override
         public boolean mouseDragged(Click click, double dx, double dy) {
             if (sliding != null) {
-                slide(click.x());
+                slide(click.x() / k());
                 return true;
             }
             if (resizeMod != null) {
