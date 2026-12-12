@@ -14,7 +14,7 @@ def latest(String slug) {
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'
     mappings 'net.fabricmc:yarn:1.21.11+build.4:v2'
-    modImplementation 'net.fabricmc:fabric-loader:0.18.1'
+    modImplementation 'net.fabricmc:fabric-loader:0.20.1'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11'
     // optimization mods are packed inside the Nebulax jar
     include 'maven.modrinth:AANobbMI:UddlN6L4' // Sodium 0.8.7
