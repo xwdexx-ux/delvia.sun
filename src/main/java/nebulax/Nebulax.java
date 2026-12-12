@@ -8,6 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.network.PlayerListEntry;
@@ -16,6 +17,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.*;
@@ -39,7 +41,8 @@ public class Nebulax implements ClientModInitializer {
     public void onInitializeClient() {
         load();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "Nebulax: меню", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "Nebulax"));
+                "Nebulax: меню", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
+                KeyBinding.Category.create(Identifier.of("nebulax", "main"))));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed()) client.setScreen(new Editor());
         });
@@ -89,7 +92,7 @@ public class Nebulax implements ClientModInitializer {
         int x = box[1][0], y = box[1][1];
         ctx.fill(x, y, x + 166, y + 56, bg(1));
         for (int i = 0; i < 27; i++) {
-            item(ctx, mc.player.getInventory().main.get(i + 9), x + 2 + i % 9 * 18, y + 2 + i / 9 * 18);
+            item(ctx, mc.player.getInventory().getStack(i + 9), x + 2 + i % 9 * 18, y + 2 + i / 9 * 18);
         }
     }
 
@@ -219,7 +222,9 @@ public class Nebulax implements ClientModInitializer {
         }
 
         @Override
-        public boolean mouseClicked(double mx, double my, int button) {
+        public boolean mouseClicked(Click click, boolean doubled) {
+            double mx = click.x(), my = click.y();
+            int button = click.button();
             if (button != 0) return false;
             int x = left(), y = top();
             if (settings >= 0 && in(mx, my, x - 104, y, 100, 56)) {
@@ -263,7 +268,8 @@ public class Nebulax implements ClientModInitializer {
         }
 
         @Override
-        public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        public boolean mouseDragged(Click click, double dx, double dy) {
+            double mx = click.x();
             if (sliding) {
                 slide(mx);
                 return true;
@@ -279,7 +285,7 @@ public class Nebulax implements ClientModInitializer {
         }
 
         @Override
-        public boolean mouseReleased(double mx, double my, int button) {
+        public boolean mouseReleased(Click click) {
             dragged = -1;
             sliding = false;
             return true;
