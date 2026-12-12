@@ -50,5 +50,20 @@ processResources {
             javax.imageio.ImageIO.write(img, 'png', new File(gui, name + '.png'))
             new File(gui, name + '.png.mcmeta').text = '{"texture":{"blur":true,"clamp":true}}'
         }
+        def logoImg = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def g2 = logoImg.createGraphics()
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE)
+        g2.setColor(java.awt.Color.WHITE)
+        g2.setStroke(new java.awt.BasicStroke(6f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
+        def path = new java.awt.geom.Path2D.Float()
+        path.moveTo(10f, 56f)
+        path.lineTo(32f, 8f)
+        path.lineTo(54f, 56f)
+        g2.draw(path)
+        g2.draw(new java.awt.geom.Line2D.Float(20f, 40f, 44f, 40f))
+        g2.dispose()
+        javax.imageio.ImageIO.write(logoImg, 'png', new File(gui, 'logo.png'))
+        new File(gui, 'logo.png.mcmeta').text = '{"texture":{"blur":true,"clamp":true}}'
     }
 }
