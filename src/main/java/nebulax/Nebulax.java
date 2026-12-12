@@ -101,7 +101,7 @@ public class Nebulax implements ClientModInitializer {
         final Setting[] settings;
         boolean on;
         int ox, oy, bx, by;
-        float scale = 1f;
+        float scale = 1f, anim;
         int[] box = new int[4], xb = new int[4], hb = new int[4];
         int bw, bh;
 
@@ -186,7 +186,7 @@ public class Nebulax implements ClientModInitializer {
     static final Mod WORLDPART = mod("worldpart", "World Particles", 0, false, false, false,
             mode("type", "Type", 0, WPN), slider("amount", "Density", 1, 10, 3));
     static final Mod PREDICT = mod("predict", "Trajectory", 0, false, false, false, mode("color", "Color", 4, COLORN));
-    static final Mod SATURATION = mod("saturation", "Saturation", 1, true, true, false);
+    static final Mod SATURATION = mod("saturation", "Saturation", 1, false, false, true);
     static final Mod DEATH = mod("death", "Death Point", 1, true, true, false);
     static final Mod STREAMER = mod("streamer", "Streamer Mode", 2, false, false, false);
     static final Mod LOCKSLOT = mod("lockslot", "Lock Slot", 2, false, false, false);
@@ -402,9 +402,16 @@ public class Nebulax implements ClientModInitializer {
         if (on) for (int[] p : TICK) ctx.fill(x + p[0], y + p[1], x + p[0] + 1, y + p[1] + 1, WHITE);
     }
 
+    // outline of a 9x9 drumstick
+    static final String[] DRUM = {"..####...", ".#....#..", "#......#.", "#......#.", "#......#.",
+            ".#....#..", "..####.#.", "......#.#", ".......#."};
+
     @Override
     public void onInitializeClient() {
         Extras.init();
+        List<String> gone = List.of("autumn", "nimbus", "wings", "accessory", "heal", "falldmg", "tnt",
+                "useprog", "emotes", "phrases", "overlay", "tracers");
+        MODS.removeIf(x -> { if (!gone.contains(x.id)) return false; x.on = false; return true; });
         load();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Nebulax: Menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CAT));
@@ -493,6 +500,18 @@ public class Nebulax implements ClientModInitializer {
         HudRenderCallback.EVENT.register((ctx, tick) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (!mc.options.hudHidden && !(mc.currentScreen instanceof Editor)) draw(ctx);
+        });
+        HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, Identifier.of("nebulax", "saturation"), (ctx, tick) -> {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (!SATURATION.on || mc.player == null || mc.interactionManager == null || !mc.interactionManager.hasStatusBars()
+                    || mc.player.getVehicle() instanceof LivingEntity) return;
+            float sat = mc.player.getHungerManager().getSaturationLevel();
+            for (int i = 0; i < 10 && sat > i * 2; i++) {
+                int x = ctx.getScaledWindowWidth() / 2 + 91 - i * 8 - 9, y = ctx.getScaledWindowHeight() - 39;
+                boolean half = sat - i * 2 <= 1;
+                for (int py = 0; py < 9; py++) for (int px = half ? 4 : 0; px < 9; px++)
+                    if (DRUM[py].charAt(px) == '#') ctx.fill(x + px, y + py, x + px + 1, y + py + 1, 0xFFFFD83D);
+            }
         });
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (ctx, tick) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
@@ -853,7 +872,6 @@ public class Nebulax implements ClientModInitializer {
         if (FALLDMG.on) falldmg(ctx, mc, sw, sh, demo);
         if (TNT.on) tnt(ctx, mc, sw, sh, demo);
         if (USEPROG.on) useprog(ctx, mc, sw, sh, demo);
-        if (SATURATION.on) saturation(ctx, mc, sw, sh);
         if (DEATH.on) deathMark(ctx, mc, sh, demo);
         if (LOCKSLOT.on) lockMarks(ctx, sw, sh);
         if (TRACERS.on) tracers(ctx, mc, sw, sh);
@@ -1127,20 +1145,6 @@ public class Nebulax implements ClientModInitializer {
         }
     }
 
-    static void saturation(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
-        var hm = mc.player.getHungerManager();
-        int food = hm.getFoodLevel();
-        float sat = hm.getSaturationLevel();
-        int w = 84;
-        begin(ctx, SATURATION, sw / 2 + 12, sh - 60, w, 22);
-        round(ctx, 0, 0, w, 22, 7, bg(SATURATION));
-        ctx.drawText(mc.textRenderer, t("Saturation"), 6, 4, GREY, false);
-        String v = food + " | " + (Math.round(sat * 10) / 10.0);
-        ctx.drawText(mc.textRenderer, t(v), w - 6 - mc.textRenderer.getWidth(t(v)), 4, WHITE, false);
-        round(ctx, 6, 14, w - 12, 3, 1, 0xFF33303F);
-        round(ctx, 6, 14, Math.max(2, Math.round((w - 12) * food / 20f)), 3, 1, 0xFFE0A33E);
-        ctx.getMatrices().popMatrix();
-    }
 
     static void deathMark(DrawContext ctx, MinecraftClient mc, int sh, boolean demo) {
         if (!hasDeath && !demo) return;
@@ -1321,8 +1325,8 @@ public class Nebulax implements ClientModInitializer {
         int y0 = cy - th / 2, y1 = y0 + th, x0 = cx - th / 2, x1 = x0 + th;
         if (style == 0) {
             rects = new int[][]{
-                    {cx - gap - size, y0, cx - gap, y1}, {cx + gap, y0, cx + gap + size, y1},
-                    {x0, cy - gap - size, x1, cy - gap}, {x0, cy + gap, x1, cy + gap + size}};
+                    {x0 - gap - size, y0, x0 - gap, y1}, {x1 + gap, y0, x1 + gap + size, y1},
+                    {x0, y0 - gap - size, x1, y0 - gap}, {x0, y1 + gap, x1, y1 + gap + size}};
         } else {
             int r = Math.max(1, size / 4);
             rects = new int[][]{{cx - r, cy - r, cx + r, cy + r}};
@@ -1413,7 +1417,23 @@ public class Nebulax implements ClientModInitializer {
         }
 
         // the window is drawn at a fixed share of the screen (about 46% of its height, like Pulse)
-        private float k() { return Math.max(0.5f, Math.min(3f, 0.46f * height / DH)); }
+        private float k() {
+            float g = (float) client.getWindow().getScaleFactor();
+            return Math.max(1, Math.round(Math.max(0.5f, Math.min(3f, 0.46f * height / DH)) * g)) / g;
+        }
+        private Setting picking;
+        private int pickY;
+        private float open;
+        private static final Map<String, String> HELP = Map.ofEntries(
+                Map.entry("predict", "Траектория стрел и бросков"), Map.entry("saturation", "Сытость прямо на полоске голода"), Map.entry("killfx", "Эффект при убийстве"), Map.entry("totemfx", "Эффект при срабатывании тотема"), Map.entry("jump", "Круги при прыжке"), Map.entry("worldpart", "Частицы вокруг тебя"), Map.entry("trails", "След за игроком"), Map.entry("hitbubble", "Пузырь при ударе"), Map.entry("bodyglow", "Свечение вокруг тела"), Map.entry("weather", "Своя погода"), Map.entry("arrowtag", "Метки над стрелами"), Map.entry("inventory", "Инвентарь на экране"), Map.entry("pickups", "Что ты подобрал"), Map.entry("itemov", "Подсветка предметов"), Map.entry("itemhl", "Свечение новых предметов"), Map.entry("death", "Место смерти"), Map.entry("nearby", "Игроки поблизости"), Map.entry("hitrange", "Дистанция удара"), Map.entry("mace", "Помощник с булавой"), Map.entry("streamer", "Режим для стрима"), Map.entry("lockslot", "Блокирует слот на G"), Map.entry("autocmd", "Команды по расписанию"), Map.entry("sounds", "Свои звуки"), 
+                Map.entry("crosshair", "Свой прицел: форма, размер, цвет"), Map.entry("targetesp", "Подсвечивает цель, по которой бьёшь"),
+                Map.entry("chinahat", "Шляпа над головой"), Map.entry("hitfx", "Частицы при ударе"),
+                Map.entry("hitsound", "Звук при попадании"), Map.entry("watermark", "Плашка Nebulax на экране"),
+                Map.entry("armor", "Прочность надетой брони"), Map.entry("potions", "Активные эффекты и их время"),
+                Map.entry("keys", "Показывает нажатые клавиши"), Map.entry("target", "Информация о цели"),
+                Map.entry("cooldowns", "Перезарядка предметов"), Map.entry("fullbright", "Светло даже в темноте"),
+                Map.entry("freelook", "Осмотр вокруг на левый Alt"), Map.entry("fthelper", "Зоны и таймеры трапок и пластов"),
+                Map.entry("optimize", "Настройки для большего FPS"), Map.entry("titlemenu", "Главное меню Nebulax"));
         private int vw() { return (int) (width / k()); }
         private int vh() { return (int) (height / k()); }
         private int W() { return DW; }
@@ -1485,6 +1505,8 @@ public class Nebulax implements ClientModInitializer {
             var mt = ctx.getMatrices();
             mt.pushMatrix();
             mt.scale(k, k);
+            open += (1 - open) * Math.min(1f, delta * 0.5f);
+            mt.translate(0, (1 - open) * 14);
             int x = left(), y = top(), W = DW, cw = colW();
             round(ctx, x, y, W, DH, 10, PANEL);
             logo(ctx, x + 14, y + 9);
@@ -1516,12 +1538,14 @@ public class Nebulax implements ClientModInitializer {
             for (int n = 0; n < cap() && n + scroll * 2 < list.size(); n++) {
                 Mod m = list.get(n + scroll * 2);
                 int rx = cardX(n), ry = cardY(n);
-                round(ctx, rx, ry, cw, CH, 7, m.on ? CARD_ON : CARD_OFF);
+                m.anim += ((m.on ? 1 : 0) - m.anim) * Math.min(1f, delta * 0.6f);
+                round(ctx, rx, ry, cw, CH, 7, net.minecraft.util.math.ColorHelper.lerp(m.anim, CARD_OFF, CARD_ON));
                 ctx.drawText(textRenderer, t(m.name), rx + 8, ry + 8, m.on ? WHITE : GREY, false);
                 if (m.settings.length > 0) {
                     ctx.drawText(textRenderer, t("..."), rx + cw - 44, ry + 5, settingsMod == m ? PURPLE : WHITE, false);
                 }
-                toggle(ctx, rx + cw - 28, ry + 6, m.on);
+                round(ctx, rx + cw - 28, ry + 6, 18, 10, 5, net.minecraft.util.math.ColorHelper.lerp(m.anim, SW_OFF, SW_ON));
+                round(ctx, rx + cw - 27 + Math.round(8 * m.anim), ry + 7, 8, 8, 4, WHITE);
             }
             int bx = barX(), by = barY();
             round(ctx, bx, by, 5 * 22 + 6, 22, 8, CARD_OFF);
@@ -1531,6 +1555,28 @@ public class Nebulax implements ClientModInitializer {
                 icon(ctx, i, ix + 9, by + 11, i == page ? WHITE : GREY);
             }
             if (settingsMod != null) renderSettings(ctx, spX(), spY(settingsMod));
+            double mx = mouseX / k, my = mouseY / k;
+            if (picking != null && settingsMod != null) {
+                int px = spX(), py = popY();
+                round(ctx, px, py, SP, picking.modes.length * 14 + 6, 7, 0xFF1D1929);
+                for (int i = 0; i < picking.modes.length; i++) {
+                    int iy = py + 3 + i * 14;
+                    if (in(mx, my, px, iy, SP, 14)) round(ctx, px + 3, iy, SP - 6, 14, 4, CARD_ON);
+                    boolean color = picking.modes == COLORN;
+                    if (color) round(ctx, px + 8, iy + 3, 8, 8, 4, COLORS[i]);
+                    ctx.drawText(textRenderer, t(picking.modes[i]), px + (color ? 22 : 8), iy + 3, i == picking.i() ? PURPLE : WHITE, false);
+                }
+            } else {
+                List<Mod> l = list();
+                for (int n = 0; n < cap() && n + scroll * 2 < l.size(); n++) {
+                    String h = HELP.get(l.get(n + scroll * 2).id);
+                    if (h == null || !in(mx, my, cardX(n), cardY(n), colW(), CH)) continue;
+                    Text tip = Text.literal(h).setStyle(UI);
+                    int w = textRenderer.getWidth(tip) + 12, tx = (int) Math.min(mx + 8, vw() - w - 2), ty = (int) my + 10;
+                    round(ctx, tx, ty, w, 15, 5, 0xF52A2340);
+                    ctx.drawText(textRenderer, tip, tx + 6, ty + 4, WHITE, false);
+                }
+            }
             mt.popMatrix();
         }
 
@@ -1564,6 +1610,8 @@ public class Nebulax implements ClientModInitializer {
             }
         }
 
+        private int popY() { return Math.max(2, Math.min(pickY, vh() - picking.modes.length * 14 - 8)); }
+
         private void slide(double mx) {
             double v = sliding.min + (mx - (spX() + 8)) / 114.0 * (sliding.max - sliding.min);
             sliding.val = Math.round(Math.max(sliding.min, Math.min(sliding.max, v)));
@@ -1572,9 +1620,15 @@ public class Nebulax implements ClientModInitializer {
         @Override
         public boolean mouseClicked(Click click, boolean doubled) {
             double rmx = click.x(), rmy = click.y();
-            if (click.button() != 0) return false;
+            if (click.button() > 1) return false;
             float k = k();
             double mx = rmx / k, my = rmy / k;
+            if (picking != null) {
+                int i = (int) Math.floor((my - popY() - 3) / 14);
+                if (mx >= spX() && mx < spX() + SP && i >= 0 && i < picking.modes.length) { picking.val = i; save(); }
+                picking = null;
+                return true;
+            }
             int x = left(), y = top();
             boolean inSearch = in(mx, my, x + W() - 100, y + 6, 70, 16);
             if (inSearch) {
@@ -1591,7 +1645,7 @@ public class Nebulax implements ClientModInitializer {
                     if (!in(mx, my, spX(), spy + ys[i] - 2, SP, rowH(s))) continue;
                     if (s.type == 0) s.val = s.b() ? 0 : 1;
                     else if (s.type == 1) { sliding = s; slide(mx); }
-                    else s.val = (s.i() + 1) % s.modes.length;
+                    else { picking = s; pickY = spy + ys[i] + 14; }
                     save();
                     break;
                 }
@@ -1623,9 +1677,9 @@ public class Nebulax implements ClientModInitializer {
                     Mod m = list.get(n + scroll * 2);
                     int rx = cardX(n), ry = cardY(n);
                     if (!in(mx, my, rx, ry, cw, CH)) continue;
-                    if (m.settings.length > 0 && mx >= rx + cw - 52 && mx < rx + cw - 30) {
+                    if (m.settings.length > 0 && (click.button() == 1 || mx >= rx + cw - 52 && mx < rx + cw - 30)) {
                         settingsMod = settingsMod == m ? null : m;
-                    } else {
+                    } else if (click.button() == 0) {
                         m.on = !m.on;
                         save();
                     }
@@ -1713,65 +1767,71 @@ public class Nebulax implements ClientModInitializer {
             super(Text.literal("Nebulax"));
         }
 
-        // 0-1: wide buttons, 2: accent, 3-5: small row
+        // layout in a 360-unit-high virtual screen: 0-2 wide buttons, 3-7 small icons
+        private float s() { return height / 360f; }
         private int[] rect(int i) {
-            if (i < 3) return new int[]{width / 2 - 90, height / 2 - 30 + i * 21, 180, 18};
-            return new int[]{width / 2 - 34 + (i - 3) * 24, height / 2 + 42, 20, 18};
+            int c = (int) (width / s() / 2);
+            if (i < 3) return new int[]{c - 85, 151 + i * 20, 171, 16};
+            return new int[]{c - 48 + (i - 3) * 20, 228, 16, 16};
         }
-
-        private String label(int i) {
-            return switch (i) {
-                case 0 -> "Singleplayer";
-                case 1 -> "Multiplayer";
-                case 2 -> "Nebulax Settings";
-                case 3 -> "⚙";
-                case 4 -> ruLang ? "RU" : "EN";
-                default -> "×";
-            };
-        }
+        private final float[] hov = new float[8];
+        private static final String[] LABEL = {"Singleplayer", "Multiplayer", "Nebulax Settings", "⚙", "", "≡", "☺", "×"};
 
         @Override
-        public boolean shouldCloseOnEsc() {
-            return false;
+        public boolean shouldCloseOnEsc() { return false; }
+
+        private void chip(DrawContext ctx, String text, int x, int y) {
+            round(ctx, x, y, textRenderer.getWidth(t(text)) + 10, 13, 4, 0x80201C2C);
+            ctx.drawText(textRenderer, t(text), x + 5, y + 3, 0xFFB7B3C9, false);
         }
 
         @Override
         public void render(DrawContext ctx, int mx, int my, float delta) {
             super.render(ctx, mx, my, delta);
-            ctx.fill(0, 0, width, height, 0xB30B0A12);
+            ctx.fill(0, 0, width, height, 0xCC0B0A12);
             var m = ctx.getMatrices();
-            float ns = 1.5f;
-            int tw = (int) (textRenderer.getWidth(t("Nebulax")) * ns);
-            int lx = width / 2 - (tw + 18) / 2, ly = height / 2 - 56;
-            logo(ctx, lx + 6, ly);
             m.pushMatrix();
-            m.translate(lx + 18, ly);
-            m.scale(ns, ns);
+            m.scale(s(), s());
+            int w = (int) (width / s()), c = w / 2;
+            int tw = textRenderer.getWidth(t("Nebulax"));
+            m.pushMatrix();
+            m.translate(c - (tw * 1.4f + 18) / 2, 118);
+            logo(ctx, 6, 1);
+            m.translate(18, 1);
+            m.scale(1.4f, 1.4f);
             ctx.drawText(textRenderer, t("Nebulax"), 0, 0, WHITE, false);
             m.popMatrix();
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 8; i++) {
                 int[] r = rect(i);
-                boolean hov = inside(mx, my, r[0], r[1], r[2], r[3]);
-                int col = i == 2 ? (hov ? 0xFF7B4FE1 : 0xCC4A2E91) : (hov ? CARD_ON : 0xCC191525);
-                round(ctx, r[0], r[1], r[2], r[3], 7, col);
-                int lw = textRenderer.getWidth(t(label(i)));
-                ctx.drawText(textRenderer, t(label(i)), r[0] + (r[2] - lw) / 2, r[1] + 5, hov || i == 2 ? WHITE : 0xFFB7B3C9, false);
+                boolean over = inside(mx / s(), my / s(), r[0], r[1], r[2], r[3]);
+                hov[i] += ((over ? 1 : 0) - hov[i]) * Math.min(1f, delta * 0.5f);
+                round(ctx, r[0], r[1], r[2], r[3], 4, net.minecraft.util.math.ColorHelper.lerp(hov[i],
+                        i == 2 ? 0x903B2A7A : 0x80201C2C, i == 2 ? 0xE06B45D0 : 0xD0302A45));
+                String label = i == 4 ? (ruLang ? "RU" : "EN") : LABEL[i];
+                ctx.drawText(textRenderer, t(label), r[0] + (r[2] - textRenderer.getWidth(t(label))) / 2, r[1] + 4,
+                        over || i == 2 ? WHITE : 0xFFB7B3C9, false);
             }
-            ctx.drawText(textRenderer, t("nebulax.pro"), 6, height - 12, GREY, false);
+            chip(ctx, client.getSession().getUsername(), 4, 8);
+            chip(ctx, "nebulax.pro", w - textRenderer.getWidth(t("nebulax.pro")) - 14, 8);
+            chip(ctx, "Nebulax 1.21.11", 4, 340);
+            String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+            chip(ctx, time, w - textRenderer.getWidth(t(time)) - 14, 340);
+            m.popMatrix();
         }
 
         @Override
         public boolean mouseClicked(Click click, boolean doubled) {
             if (click.button() != 0) return false;
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 8; i++) {
                 int[] r = rect(i);
-                if (!inside(click.x(), click.y(), r[0], r[1], r[2], r[3])) continue;
+                if (!inside(click.x() / s(), click.y() / s(), r[0], r[1], r[2], r[3])) continue;
                 switch (i) {
                     case 0 -> client.setScreen(new SelectWorldScreen(this));
                     case 1 -> client.setScreen(new MultiplayerScreen(this));
-                    case 2 -> client.setScreen(new Editor());
+                    case 2, 5 -> client.setScreen(new Editor());
                     case 3 -> client.setScreen(new OptionsScreen(this, client.options));
                     case 4 -> { ruLang = !ruLang; save(); }
+                    case 6 -> client.setScreen(new net.minecraft.client.gui.screen.option.AccessibilityOptionsScreen(this, client.options));
                     default -> client.scheduleStop();
                 }
                 return true;

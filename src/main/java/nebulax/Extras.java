@@ -80,7 +80,7 @@ public class Extras {
     static final Nebulax.Mod PHRASES = Nebulax.mod("phrases", "Phrases", 2, false, false, false,
             Nebulax.mode("order", "Order", 0, "In order", "Random"));
     static final Nebulax.Mod OVERLAY = Nebulax.mod("overlay", "Quick Overlay", 2, false, false, true);
-    static final Nebulax.Mod FTHELPER = Nebulax.mod("fthelper", "FT Helper", 2, true, true, false,
+    static final Nebulax.Mod FTHELPER = Nebulax.mod("fthelper", "FT Helper", 2, true, true, true,
             Nebulax.bool("preview", "Preview zone", true),
             Nebulax.bool("timers", "Timers", true),
             Nebulax.slider("trap", "Trap size", 2, 5, 3),
@@ -574,8 +574,15 @@ public class Extras {
         if (n.contains("пласт")) return 2;
         if (n.contains("дезориентац")) return 3;
         if (n.contains("явная пыль")) return 4;
+        if (s.isOf(net.minecraft.item.Items.NETHERITE_SCRAP)) return 1;
+        if (s.isOf(net.minecraft.item.Items.DRIED_KELP)) return 2;
+        if (s.isOf(net.minecraft.item.Items.ENDER_EYE)) return 3;
+        if (s.isOf(net.minecraft.item.Items.SUGAR)) return 4;
         return 0;
     }
+
+    static final ItemStack[] USED = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY};
+    static double[] shown;
 
     static double[] zone(MinecraftClient mc, int kind, boolean[] vertical) {
         var p = mc.player;
@@ -625,7 +632,10 @@ public class Extras {
         ACTS.removeIf(a -> Nebulax.tickCount - a.born >= a.life);
         ItemStack hand = c.player.getMainHandStack();
         int k = ftKind(hand);
-        for (int i = 1; i <= 2; i++) if (i != k) lastCd[i] = 0f;
+        if (k == 1 || k == 2) USED[k] = hand.copy();
+        else if (hand.isEmpty()) for (int i = 1; i <= 2; i++) if (!USED[i].isEmpty() && lastCd[i] <= 0f
+                && c.player.getItemCooldownManager().getCooldownProgress(USED[i], 0f) > 0.97f) { k = i; hand = USED[i]; }
+        for (int i = 1; i <= 2; i++) if (i != k && c.player.getItemCooldownManager().getCooldownProgress(USED[i], 0f) <= 0f) lastCd[i] = 0f;
         if (k != 1 && k != 2) return;
         float cd = c.player.getItemCooldownManager().getCooldownProgress(hand, 0f);
         if (cd > 0.97f && lastCd[k] <= 0f && FTHELPER.b("timers")) {
@@ -651,7 +661,11 @@ public class Extras {
             int k = ftKind(p.getMainHandStack());
             if (k == 1 || k == 2) {
                 double[] z = zone(mc, k, new boolean[1]);
-                if (z != null) box(ctx, z, col, sw, sh);
+                if (z != null) {
+                    if (shown == null || Math.abs(shown[0] - z[0]) > 8 || Math.abs(shown[2] - z[2]) > 8) shown = z.clone();
+                    for (int i = 0; i < 6; i++) shown[i] += (z[i] - shown[i]) * 0.3;
+                    box(ctx, shown, col, sw, sh);
+                }
             } else if (k == 3 || k == 4) {
                 for (int i = 0; i < 3; i++) Nebulax.ring(ctx, p.getX(), p.getY() + 0.1 + i * 0.9, p.getZ(), 10, col, sw, sh);
             }
