@@ -10,6 +10,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Camera.class)
 public abstract class CameraMixin {
+    @Shadow private net.minecraft.util.math.Vec3d pos;
+    @Shadow private float yaw;
+    @Shadow private float pitch;
+
+    @Inject(method = "update", at = @At("TAIL"))
+    private void nebulax$capture(CallbackInfo ci) {
+        Nebulax.camPos = pos;
+        Nebulax.camYaw = yaw;
+        Nebulax.camPitch = pitch;
+    }
+
     @Shadow protected abstract void setRotation(float yaw, float pitch);
 
     @Inject(method = "update", at = @At(value = "INVOKE",
