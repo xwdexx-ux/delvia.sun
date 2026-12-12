@@ -410,9 +410,6 @@ public class Nebulax implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         load();
-        Thread opt = new Thread(Nebulax::fetchOptimization, "nebulax-optimization");
-        opt.setDaemon(true);
-        if (OPTIMIZE.on) opt.start();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Nebulax: Menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CAT));
         KeyBinding zoom = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -528,7 +525,6 @@ public class Nebulax implements ClientModInitializer {
             o.getCloudRenderMode().setValue(net.minecraft.client.option.CloudRenderMode.OFF);
             o.getEnableVsync().setValue(false);
             o.getMaxFps().setValue(260);
-            new Thread(Nebulax::fetchOptimization, "nebulax-optimization").start();
         } else {
             o.getEntityShadows().setValue(Boolean.parseBoolean(saved.getProperty("opt.shadows", "true")));
             o.getBiomeBlendRadius().setValue(Integer.parseInt(saved.getProperty("opt.blend", "2")));
@@ -540,36 +536,6 @@ public class Nebulax implements ClientModInitializer {
         o.write();
         saved.setProperty("opt.applied", OPTIMIZE.on ? "1" : "0");
         save();
-    }
-
-    // Downloads missing optimization mods from Modrinth; they load on the next game start
-    static synchronized void fetchOptimization() {
-        String[] slugs = {"sodium", "sodium-extra", "entityculling", "immediatelyfast", "lithium", "ferrite-core", "modernfix"};
-        var http = java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
-        Path mods = FabricLoader.getInstance().getGameDir().resolve("mods");
-        for (String slug : slugs) {
-            try {
-                String id = slug.equals("ferrite-core") ? "ferritecore" : slug;
-                Path jar = mods.resolve("opt-" + slug + ".jar");
-                if (FabricLoader.getInstance().isModLoaded(id) || Files.exists(jar)) continue;
-                var api = java.net.URI.create("https://api.modrinth.com/v2/project/" + slug
-                        + "/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D");
-                var res = http.send(java.net.http.HttpRequest.newBuilder(api).header("User-Agent", "nebulax.pro").build(),
-                        java.net.http.HttpResponse.BodyHandlers.ofString());
-                if (res.statusCode() != 200) continue;
-                var list = com.google.gson.JsonParser.parseString(res.body()).getAsJsonArray();
-                if (list.isEmpty()) continue;
-                var files = list.get(0).getAsJsonObject().getAsJsonArray("files");
-                var file = files.get(0).getAsJsonObject();
-                for (var f : files) if (f.getAsJsonObject().get("primary").getAsBoolean()) file = f.getAsJsonObject();
-                Path part = mods.resolve("opt-" + slug + ".part");
-                var got = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(file.get("url").getAsString())).build(),
-                        java.net.http.HttpResponse.BodyHandlers.ofFile(part));
-                if (got.statusCode() == 200) Files.move(part, jar);
-            } catch (Exception ignored) {
-                // optional mod: try again next start
-            }
-        }
     }
 
     // ---------- тики ----------
