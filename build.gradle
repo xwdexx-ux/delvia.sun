@@ -1,10 +1,26 @@
 plugins { id 'fabric-loom' version '1.14-SNAPSHOT' }
 version = '1.0.0+1.21.11'
+repositories {
+    maven { url = 'https://api.modrinth.com/maven' }
+}
+// newest release of a Modrinth mod for Fabric 1.21.11
+def latest(String slug) {
+    def url = "https://api.modrinth.com/v2/project/${slug}/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D"
+    def list = new groovy.json.JsonSlurper().parseText(new URL(url).getText(requestProperties: ['User-Agent': 'nebulax.pro']))
+    def v = list.find { it.version_type == 'release' } ?: list[0]
+    if (v == null) throw new GradleException("No 1.21.11 version of ${slug}")
+    return v.id
+}
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'
     mappings 'net.fabricmc:yarn:1.21.11+build.4:v2'
     modImplementation 'net.fabricmc:fabric-loader:0.18.1'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11'
+    // optimization mods are packed inside the Nebulax jar
+    include 'maven.modrinth:AANobbMI:UddlN6L4' // Sodium 0.8.7
+    ['sodium-extra', 'lithium', 'immediatelyfast', 'ferrite-core'].each { slug ->
+        include "maven.modrinth:${slug}:${latest(slug)}"
+    }
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
