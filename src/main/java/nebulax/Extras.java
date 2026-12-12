@@ -1,0 +1,603 @@
+package nebulax;
+
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+/**
+ * Дополнительные модули Nebulax. Подключаются тремя вызовами из Nebulax.java:
+ * Extras.init() / Extras.tick(client) / Extras.draw(...).
+ * Новых миксинов нет, всё рисуется поверх HUD так же, как существующие эффекты.
+ */
+public class Extras {
+    static final String[] SNDN = {"Off", "Orb", "Level Up", "Bell", "Chime", "Anvil"};
+    static final SoundEvent[] SND = {null, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundEvents.ENTITY_PLAYER_LEVELUP,
+            SoundEvents.BLOCK_BELL_USE, SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundEvents.BLOCK_ANVIL_LAND};
+
+    // ---------- модули ----------
+    static final Nebulax.Mod BODYGLOW = Nebulax.mod("bodyglow", "Body Glow", 0, false, false, false,
+            Nebulax.mode("who", "Show for", 0, "Others", "Me", "All"),
+            Nebulax.mode("color", "Color", 1, Nebulax.COLORN),
+            Nebulax.slider("size", "Size", 3, 12, 6));
+    static final Nebulax.Mod WINGS = Nebulax.mod("wings", "Wings", 0, false, false, false,
+            Nebulax.mode("style", "Style", 0, "Angel", "Dragon", "Butterfly"),
+            Nebulax.mode("color", "Color", 0, Nebulax.COLORN),
+            Nebulax.slider("size", "Size", 5, 20, 10));
+    static final Nebulax.Mod ACCESSORY = Nebulax.mod("accessory", "Accessories", 0, false, false, false,
+            Nebulax.mode("type", "Type", 0, "Crown", "Horns", "Cat Ears"),
+            Nebulax.mode("color", "Color", 5, Nebulax.COLORN));
+    static final Nebulax.Mod WEATHER = Nebulax.mod("weather", "Custom Weather", 0, false, false, false,
+            Nebulax.mode("type", "Type", 0, "Snow", "Blizzard", "Rain", "Puddles"),
+            Nebulax.slider("amount", "Density", 1, 10, 4));
+    static final Nebulax.Mod ARROWTAG = Nebulax.mod("arrowtag", "Arrow Nametag", 0, false, false, false,
+            Nebulax.slider("range", "Range", 16, 128, 64),
+            Nebulax.mode("color", "Color", 5, Nebulax.COLORN));
+
+    static final Nebulax.Mod HITRANGE = Nebulax.mod("hitrange", "Hit Range", 1, true, true, false);
+    static final Nebulax.Mod MACE = Nebulax.mod("mace", "Mace Helper", 1, true, true, false);
+
+    static final Nebulax.Mod AUTOCMD = Nebulax.mod("autocmd", "Auto Command", 2, false, false, false,
+            Nebulax.bool("join", "On join", true),
+            Nebulax.slider("repeat", "Repeat (sec)", 0, 600, 0));
+    static final Nebulax.Mod SOUNDS = Nebulax.mod("sounds", "Custom Sounds", 2, false, false, false,
+            Nebulax.mode("kill", "Kill sound", 2, SNDN),
+            Nebulax.mode("totem", "Totem sound", 3, SNDN),
+            Nebulax.slider("vol", "Volume", 10, 100, 70));
+    static final Nebulax.Mod EMOTES = Nebulax.mod("emotes", "Emotes", 2, false, false, true,
+            Nebulax.mode("fx", "Effect", 3, Nebulax.FXN));
+    static final Nebulax.Mod PHRASES = Nebulax.mod("phrases", "Phrases", 2, false, false, false,
+            Nebulax.mode("order", "Order", 0, "In order", "Random"));
+    static final Nebulax.Mod OVERLAY = Nebulax.mod("overlay", "Quick Overlay", 2, false, false, true);
+
+    static KeyBinding emoteKey, phraseKey, overlayKey;
+
+    // ---------- файлы настроек ----------
+    static final String PHRASES_DEF = "# Одна фраза на строку. Строки с # игнорируются.\n# Если фраза начинается с /, она отправится как команда.\ngg\nez\ngl hf\nwp\n";
+    static final String AUTOCMD_DEF = "# Первая строка без # будет выполнена (с / или без).\n# Пример:\n# /home\n";
+
+    static Path cfg(String name) {
+        return FabricLoader.getInstance().getConfigDir().resolve(name);
+    }
+
+    static List<String> lines(String file, String defaults) {
+        List<String> out = new ArrayList<>();
+        Path f = cfg(file);
+        try {
+            if (!Files.exists(f)) Files.writeString(f, defaults, StandardCharsets.UTF_8);
+            for (String s : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+                s = s.trim();
+                if (!s.isEmpty() && !s.startsWith("#")) out.add(s);
+            }
+        } catch (IOException ignored) {
+        }
+        return out;
+    }
+
+    static void send(MinecraftClient c, String s) {
+        var h = c.getNetworkHandler();
+        if (h == null || s == null) return;
+        s = s.trim();
+        if (s.isEmpty()) return;
+        if (s.startsWith("/")) h.sendChatCommand(s.substring(1));
+        else h.sendChatMessage(s);
+    }
+
+    // ---------- состояние ----------
+    static class Tgt {
+        LivingEntity e;
+        int age;
+    }
+    static final List<Tgt> TGTS = new ArrayList<>();
+    static double lastDist;
+    static long lastDistTick = -999;
+    static int lastTot = -1, emoteLeft = 0, phraseIdx = 0;
+    static boolean joined = false;
+    static int acDelay = -1, acRepeat = 0;
+
+    static class P {
+        double x, y, z, vx, vy, vz;
+        int age, life;
+    }
+    static final List<P> WP = new ArrayList<>();
+
+    static class Rip {
+        double x, y, z;
+        long born;
+        int life;
+    }
+    static final List<Rip> RIPS = new ArrayList<>();
+
+    // ---------- инициализация ----------
+    public static void init() {
+        emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Nebulax: Emote", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, Nebulax.CAT));
+        phraseKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Nebulax: Phrase", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, Nebulax.CAT));
+        overlayKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Nebulax: Overlay (Shift+Tab)", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_TAB, Nebulax.CAT));
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (world.isClient() && entity instanceof LivingEntity le) {
+                lastDist = reach(player, entity);
+                lastDistTick = Nebulax.tickCount;
+                boolean found = false;
+                for (Tgt t : TGTS) {
+                    if (t.e == le) { t.age = 0; found = true; break; }
+                }
+                if (!found) {
+                    Tgt t = new Tgt();
+                    t.e = le;
+                    TGTS.add(t);
+                }
+            }
+            return ActionResult.PASS;
+        });
+
+        String[][] ru = {
+                {"Body Glow", "Свечение тела"}, {"Show for", "Показывать"}, {"Others", "Другие"}, {"Me", "Я"}, {"All", "Все"},
+                {"Wings", "Крылья"}, {"Style", "Стиль"}, {"Angel", "Ангел"}, {"Dragon", "Дракон"}, {"Butterfly", "Бабочка"},
+                {"Accessories", "Аксессуары"}, {"Type", "Тип"}, {"Crown", "Корона"}, {"Horns", "Рога"}, {"Cat Ears", "Ушки"},
+                {"Custom Weather", "Своя погода"}, {"Blizzard", "Метель"}, {"Rain", "Дождь"}, {"Puddles", "Лужи"},
+                {"Arrow Nametag", "Ники стрел"}, {"Hit Range", "Дистанция удара"}, {"Mace Helper", "Помощник булавы"},
+                {"Auto Command", "Автокоманда"}, {"On join", "При входе"}, {"Repeat (sec)", "Повтор (сек)"},
+                {"Custom Sounds", "Свои звуки"}, {"Kill sound", "Звук убийства"}, {"Totem sound", "Звук тотема"},
+                {"Off", "Выкл"}, {"Level Up", "Уровень"}, {"Bell", "Колокол"}, {"Chime", "Звон"},
+                {"Emotes", "Эмоции"}, {"Phrases", "Фразы"}, {"Order", "Порядок"}, {"In order", "По порядку"}, {"Random", "Случайно"},
+                {"Quick Overlay", "Быстрый оверлей"}, {"Fall", "Падение"}, {"Smash", "Удар"}, {"Ready", "Готово"}
+        };
+        for (String[] r : ru) Nebulax.RU.put(r[0], r[1]);
+    }
+
+    // ---------- тики ----------
+    public static void tick(MinecraftClient c) {
+        tickKeys(c);
+        tickAuto(c);
+        tickSounds(c);
+        tickEmote(c);
+        tickWeather(c);
+    }
+
+    static void tickKeys(MinecraftClient c) {
+        while (emoteKey.wasPressed()) {
+            if (EMOTES.on && c.player != null && c.currentScreen == null) emoteLeft = 30;
+        }
+        while (phraseKey.wasPressed()) {
+            if (PHRASES.on && c.player != null && c.currentScreen == null) sendPhrase(c);
+        }
+        while (overlayKey.wasPressed()) {
+            if (OVERLAY.on && c.player != null && c.currentScreen == null && c.options.sneakKey.isPressed()) {
+                c.setScreen(new Overlay());
+            }
+        }
+    }
+
+    static void sendPhrase(MinecraftClient c) {
+        List<String> l = lines("nebulax_phrases.txt", PHRASES_DEF);
+        if (l.isEmpty()) return;
+        int i = PHRASES.i("order") == 1 ? (int) (Math.random() * l.size()) : (phraseIdx++ % l.size());
+        send(c, l.get(i));
+    }
+
+    static void tickAuto(MinecraftClient c) {
+        boolean in = c.player != null && c.world != null && c.getNetworkHandler() != null;
+        if (!in) {
+            joined = false;
+            acDelay = -1;
+            acRepeat = 0;
+            return;
+        }
+        if (!joined) {
+            joined = true;
+            acDelay = 60;
+            acRepeat = 0;
+        }
+        if (!AUTOCMD.on) return;
+        if (acDelay > 0 && --acDelay == 0 && AUTOCMD.b("join")) runAuto(c);
+        int rep = AUTOCMD.i("repeat");
+        if (rep > 0) {
+            if (++acRepeat >= rep * 20) {
+                acRepeat = 0;
+                runAuto(c);
+            }
+        } else {
+            acRepeat = 0;
+        }
+    }
+
+    static void runAuto(MinecraftClient c) {
+        List<String> l = lines("nebulax_autocmd.txt", AUTOCMD_DEF);
+        if (!l.isEmpty()) send(c, l.get(0));
+    }
+
+    static void play(MinecraftClient c, int idx) {
+        if (idx <= 0 || idx >= SND.length || c.player == null) return;
+        c.player.playSound(SND[idx], SOUNDS.i("vol") / 100f, 1f);
+    }
+
+    static void tickSounds(MinecraftClient c) {
+        if (c.player == null || c.world == null) {
+            TGTS.clear();
+            lastTot = -1;
+            return;
+        }
+        Iterator<Tgt> it = TGTS.iterator();
+        while (it.hasNext()) {
+            Tgt t = it.next();
+            t.age++;
+            if (t.e.isDead() || t.e.getHealth() <= 0f) {
+                if (SOUNDS.on) play(c, SOUNDS.i("kill"));
+                it.remove();
+            } else if (t.age > 100) {
+                it.remove();
+            }
+        }
+        int tot = 0;
+        var inv = c.player.getInventory();
+        for (int i = 0; i < inv.size(); i++) {
+            ItemStack s = inv.getStack(i);
+            if (s.getItem() == Items.TOTEM_OF_UNDYING) tot += s.getCount();
+        }
+        if (lastTot >= 0 && tot < lastTot && SOUNDS.on && (c.player.hurtTime > 0 || c.player.getHealth() <= 4f)) {
+            play(c, SOUNDS.i("totem"));
+        }
+        lastTot = tot;
+    }
+
+    static void tickEmote(MinecraftClient c) {
+        if (emoteLeft <= 0 || c.player == null) { emoteLeft = 0; return; }
+        var p = c.player;
+        int fx = EMOTES.i("fx");
+        double a = emoteLeft * 0.55;
+        double x = p.getX(), y = p.getY() + p.getHeight() + 0.45, z = p.getZ();
+        for (int k = 0; k < 2; k++) {
+            double ang = a + k * Math.PI;
+            Nebulax.dot(Nebulax.FXCOL[fx], 6f, 22, x + Math.cos(ang) * 0.55, y - emoteLeft * 0.004, z + Math.sin(ang) * 0.55,
+                    0, 0.02, 0);
+        }
+        if (emoteLeft == 30) {
+            Nebulax.burst(x, y, z, fx, 30, 0.2);
+            p.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.4f);
+        }
+        emoteLeft--;
+    }
+
+    // ---------- погода ----------
+    static void tickWeather(MinecraftClient c) {
+        if (!WEATHER.on || c.player == null || c.world == null) {
+            WP.clear();
+            RIPS.clear();
+            return;
+        }
+        int type = WEATHER.i("type"), dens = WEATHER.i("amount");
+        boolean rain = type >= 2;
+        Iterator<P> it = WP.iterator();
+        while (it.hasNext()) {
+            P q = it.next();
+            q.x += q.vx;
+            q.y += q.vy;
+            q.z += q.vz;
+            q.age++;
+            BlockPos bp = BlockPos.ofFloored(q.x, q.y, q.z);
+            boolean solid = !c.world.getBlockState(bp).isAir();
+            if (solid || q.age >= q.life) {
+                if (solid && rain && RIPS.size() < 24 && Math.random() < (type == 3 ? 0.5 : 0.08)) {
+                    Rip r = new Rip();
+                    r.x = q.x; r.y = bp.getY() + 1.02; r.z = q.z;
+                    r.born = Nebulax.tickCount;
+                    r.life = type == 3 ? 40 : 16;
+                    RIPS.add(r);
+                }
+                it.remove();
+            }
+        }
+        RIPS.removeIf(r -> Nebulax.tickCount - r.born > r.life);
+        int n = dens * (type == 0 ? 2 : type == 1 ? 5 : 3);
+        double px = c.player.getX(), py = c.player.getY(), pz = c.player.getZ();
+        for (int i = 0; i < n && WP.size() < 700; i++) {
+            double x = px + (Math.random() - 0.5) * 28, z = pz + (Math.random() - 0.5) * 28, y = py + 7 + Math.random() * 4;
+            if (!c.world.isSkyVisible(BlockPos.ofFloored(x, y, z))) continue;
+            P q = new P();
+            q.x = x; q.y = y; q.z = z;
+            switch (type) {
+                case 0 -> { q.vx = (Math.random() - 0.5) * 0.02; q.vy = -0.05 - Math.random() * 0.03; q.vz = (Math.random() - 0.5) * 0.02; q.life = 220; }
+                case 1 -> { q.vx = -0.22 - Math.random() * 0.08; q.vy = -0.07; q.vz = 0.05 + (Math.random() - 0.5) * 0.05; q.life = 120; }
+                default -> { q.vx = -0.02; q.vy = -0.85; q.vz = 0; q.life = 40; }
+            }
+            WP.add(q);
+        }
+    }
+
+    static void weatherDraw(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
+        int type = WEATHER.i("type");
+        if (type == 1 && mc.world.isSkyVisible(mc.player.getBlockPos())) ctx.fill(0, 0, sw, sh, 0x22E8F0FF);
+        for (P q : WP) {
+            float[] a = Nebulax.project(q.x + q.vx * td, q.y + q.vy * td, q.z + q.vz * td, sw, sh);
+            if (a == null) continue;
+            if (type < 2) {
+                float size = Math.min(9f, 12f / a[2] + 1.5f);
+                Nebulax.sprite(ctx, Nebulax.GLOW, a[0], a[1], size, 0xC0FFFFFF);
+            } else {
+                float[] b = Nebulax.project(q.x + q.vx * (td - 0.6), q.y + q.vy * (td - 0.6), q.z + q.vz * (td - 0.6), sw, sh);
+                Nebulax.line(ctx, a, b, 0x90A8C8FF);
+            }
+        }
+        for (Rip r : RIPS) {
+            float k = Math.min(1f, (Nebulax.tickCount - r.born + td) / r.life);
+            int col = ((int) (200 * (1 - k)) << 24) | 0xA8C8FF;
+            Nebulax.ring(ctx, r.x, r.y, r.z, 0.1 + k * 0.6, col, sw, sh);
+            if (type == 3) Nebulax.ring(ctx, r.x, r.y, r.z, 0.05 + k * 0.9, col, sw, sh);
+        }
+    }
+
+    // ---------- отрисовка ----------
+    public static void draw(DrawContext ctx, MinecraftClient mc, int sw, int sh, boolean demo) {
+        if (mc.world == null || mc.player == null) return;
+        float td = mc.getRenderTickCounter().getTickProgress(false);
+        if (WEATHER.on) weatherDraw(ctx, mc, sw, sh, td);
+        if (BODYGLOW.on) bodyGlow(ctx, mc, sw, sh, td);
+        boolean third = !mc.options.getPerspective().isFirstPerson();
+        if (third && WINGS.on) wings(ctx, mc, sw, sh, td);
+        if (third && ACCESSORY.on) accessory(ctx, mc, sw, sh, td);
+        if (ARROWTAG.on) arrowTags(ctx, mc, sw, sh, td);
+        if (HITRANGE.on) hitRange(ctx, mc, sw, sh, demo);
+        if (MACE.on) mace(ctx, mc, sw, sh, demo);
+    }
+
+    static double reach(Entity from, Entity to) {
+        Vec3d eye = from.getEyePos();
+        Box b = to.getBoundingBox();
+        double dx = Math.max(Math.max(b.minX - eye.x, 0), eye.x - b.maxX);
+        double dy = Math.max(Math.max(b.minY - eye.y, 0), eye.y - b.maxY);
+        double dz = Math.max(Math.max(b.minZ - eye.z, 0), eye.z - b.maxZ);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    static void bodyGlow(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
+        int who = BODYGLOW.i("who");
+        int rgb = Nebulax.COLORS[BODYGLOW.i("color")] & 0xFFFFFF;
+        double scale = BODYGLOW.i("size") / 6.0;
+        boolean third = !mc.options.getPerspective().isFirstPerson();
+        int alpha = 0x40 + (int) (Math.abs(Math.sin((Nebulax.tickCount + td) / 12.0)) * 0x30);
+        double tan = Math.tan(Math.toRadians(Nebulax.camFov) / 2);
+        for (var e : mc.world.getPlayers()) {
+            boolean me = e == mc.player;
+            if (me && (who == 0 || !third)) continue;
+            if (!me && who == 1) continue;
+            if (!me && !mc.player.canSee(e)) continue;
+            Vec3d pos = e.getLerpedPos(td);
+            double h = e.getHeight();
+            for (int i = 0; i < 4; i++) {
+                float[] q = Nebulax.project(pos.x, pos.y + h * (0.15 + 0.23 * i), pos.z, sw, sh);
+                if (q == null) continue;
+                float perBlock = (float) (sh / (2 * tan * q[2]));
+                float size = Math.min(260f, perBlock * (float) (0.9 * scale));
+                Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], size, (alpha << 24) | rgb);
+            }
+        }
+    }
+
+    // Точка в системе игрока: lx вправо, ly вверх, lz назад
+    static float[] local(Vec3d at, double yaw, double lx, double ly, double lz, int sw, int sh) {
+        double rx = -Math.cos(yaw), rz = -Math.sin(yaw), bx = Math.sin(yaw), bz = -Math.cos(yaw);
+        return Nebulax.project(at.x + rx * lx + bx * lz, at.y + ly, at.z + rz * lx + bz * lz, sw, sh);
+    }
+
+    static final double[] ANG_ANGEL = {75, 55, 35, 15, -5}, LEN_ANGEL = {0.55, 0.8, 0.95, 0.9, 0.7};
+    static final double[] ANG_DRAGON = {80, 55, 30, 5}, LEN_DRAGON = {1.0, 1.1, 1.0, 0.8};
+    static final double[] ANG_BFLY = {70, 45, 20, -15, -40}, LEN_BFLY = {0.9, 1.0, 0.8, 0.6, 0.5};
+
+    static void wings(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
+        var p = mc.player;
+        Vec3d at = p.getLerpedPos(td);
+        double yaw = Math.toRadians(p.getBodyYaw());
+        int style = WINGS.i("style");
+        double[] ang = style == 0 ? ANG_ANGEL : style == 1 ? ANG_DRAGON : ANG_BFLY;
+        double[] len = style == 0 ? LEN_ANGEL : style == 1 ? LEN_DRAGON : LEN_BFLY;
+        double sc = WINGS.i("size") / 10.0;
+        double time = (Nebulax.tickCount + td) / 6.0;
+        double flap = Math.sin(time) * (p.isOnGround() ? 0.08 : 0.35);
+        double base = 1.3 - (p.isSneaking() ? 0.2 : 0.0);
+        int col = 0xFF000000 | (Nebulax.COLORS[WINGS.i("color")] & 0xFFFFFF);
+        int soft = 0x70000000 | (col & 0xFFFFFF);
+        for (int side = -1; side <= 1; side += 2) {
+            float[] root = local(at, yaw, side * 0.1, base, 0.2, sw, sh);
+            float[] prev = null;
+            for (int i = 0; i < ang.length; i++) {
+                double a = Math.toRadians(ang[i]) + flap;
+                double l = len[i] * sc;
+                float[] tip = local(at, yaw, side * (0.1 + Math.cos(a) * l), base + Math.sin(a) * l, 0.2 + l * 0.35, sw, sh);
+                Nebulax.line(ctx, root, tip, col);
+                if (style != 0) Nebulax.line(ctx, prev, tip, soft);
+                else Nebulax.line(ctx, local(at, yaw, side * (0.1 + Math.cos(a) * l * 0.5), base + Math.sin(a) * l * 0.5, 0.2 + l * 0.17, sw, sh), tip, soft);
+                prev = tip;
+            }
+            if (style == 1) Nebulax.line(ctx, prev, root, soft);
+        }
+    }
+
+    static void accessory(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
+        var p = mc.player;
+        Vec3d at = p.getLerpedPos(td);
+        double top = p.getHeight();
+        int col = 0xFF000000 | (Nebulax.COLORS[ACCESSORY.i("color")] & 0xFFFFFF);
+        int type = ACCESSORY.i("type");
+        if (type == 0) {
+            Nebulax.ring(ctx, at.x, at.y + top + 0.02, at.z, 0.26, col, sw, sh);
+            float[] first = null, prev = null;
+            for (int i = 0; i < 10; i++) {
+                double a = i * Math.PI / 5;
+                float[] q = Nebulax.project(at.x + Math.cos(a) * 0.26, at.y + top + (i % 2 == 0 ? 0.02 : 0.22), at.z + Math.sin(a) * 0.26, sw, sh);
+                if (i == 0) first = q;
+                Nebulax.line(ctx, prev, q, col);
+                prev = q;
+            }
+            Nebulax.line(ctx, prev, first, col);
+            return;
+        }
+        double yaw = Math.toRadians(p.getYaw());
+        double y0 = top - 0.03;
+        for (int side = -1; side <= 1; side += 2) {
+            if (type == 1) {
+                float[] prev = null;
+                for (int i = 0; i <= 4; i++) {
+                    double t = i / 4.0;
+                    float[] q = local(at, yaw, side * (0.22 + 0.2 * Math.sin(t * 1.6)), y0 + 0.32 * t, 0, sw, sh);
+                    Nebulax.line(ctx, prev, q, col);
+                    prev = q;
+                }
+            } else {
+                float[] a = local(at, yaw, side * 0.08, y0, 0, sw, sh);
+                float[] tip = local(at, yaw, side * 0.18, y0 + 0.24, 0, sw, sh);
+                float[] b = local(at, yaw, side * 0.26, y0, 0, sw, sh);
+                Nebulax.line(ctx, a, tip, col);
+                Nebulax.line(ctx, tip, b, col);
+                Nebulax.line(ctx, b, a, col);
+            }
+        }
+    }
+
+    static void arrowTags(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
+        double r = ARROWTAG.i("range");
+        int col = Nebulax.COLORS[ARROWTAG.i("color")];
+        var list = mc.world.getEntitiesByClass(PersistentProjectileEntity.class, mc.player.getBoundingBox().expand(r), e -> true);
+        for (PersistentProjectileEntity a : list) {
+            if (a.getVelocity().lengthSquared() < 0.01) continue;
+            Vec3d pos = a.getLerpedPos(td);
+            float[] q = Nebulax.project(pos.x, pos.y, pos.z, sw, sh);
+            if (q == null) continue;
+            Entity o = a.getOwner();
+            String n = o == null ? "?" : (Nebulax.STREAMER.on ? "Player" : o.getName().getString());
+            String s = n + " " + Math.round(Math.sqrt(a.squaredDistanceTo(mc.player))) + "m";
+            int w = mc.textRenderer.getWidth(Nebulax.t(s));
+            ctx.drawText(mc.textRenderer, Nebulax.t(s), (int) q[0] - w / 2, (int) q[1] - 12, col, true);
+            Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], 8f, (col & 0xFFFFFF) | 0xB0000000);
+        }
+    }
+
+    static void hitRange(DrawContext ctx, MinecraftClient mc, int sw, int sh, boolean demo) {
+        double d;
+        if (mc.targetedEntity != null && mc.targetedEntity != mc.player) d = reach(mc.player, mc.targetedEntity);
+        else if (Nebulax.tickCount - lastDistTick < 40) d = lastDist;
+        else if (demo) d = 2.84;
+        else return;
+        String s = String.format(java.util.Locale.ROOT, "%.2f m", d);
+        int col = d <= 2.5 ? 0xFF55FF55 : d <= 3.0 ? 0xFFFFFF55 : 0xFFFF5555;
+        int w = mc.textRenderer.getWidth(Nebulax.t(s)) + 14;
+        Nebulax.begin(ctx, HITRANGE, sw / 2 - w / 2, sh / 2 + 88, w, 16);
+        Nebulax.round(ctx, 0, 0, w, 16, 7, Nebulax.bg(HITRANGE));
+        ctx.drawText(mc.textRenderer, Nebulax.t(s), 7, 4, col, false);
+        ctx.getMatrices().popMatrix();
+    }
+
+    static void mace(DrawContext ctx, MinecraftClient mc, int sw, int sh, boolean demo) {
+        boolean holding = mc.player.getMainHandStack().isOf(Items.MACE);
+        if (!holding && !demo) return;
+        double fd = holding ? mc.player.fallDistance : 12.3;
+        double bonus = fd <= 0 ? 0 : fd <= 3 ? 4 * fd : fd <= 8 ? 12 + 2 * (fd - 3) : 22 + (fd - 8);
+        float cd = holding ? mc.player.getAttackCooldownProgress(0f) : 0.7f;
+        boolean ready = fd > 1.5 && cd >= 0.95f;
+        String a = Nebulax.tr("Fall") + ": " + (Math.round(fd * 10) / 10.0) + "m";
+        String b = Nebulax.tr("Smash") + ": +" + Math.round(bonus);
+        int w = Math.max(mc.textRenderer.getWidth(Nebulax.t(a)), mc.textRenderer.getWidth(Nebulax.t(b))) + 16;
+        w = Math.max(w, 80);
+        begin(ctx, w);
+        Nebulax.round(ctx, 0, 0, w, 40, 7, Nebulax.bg(MACE));
+        ctx.drawText(mc.textRenderer, Nebulax.t(a), 6, 5, Nebulax.WHITE, false);
+        ctx.drawText(mc.textRenderer, Nebulax.t(b), 6, 16, ready ? 0xFF55FF55 : Nebulax.GREY, false);
+        Nebulax.round(ctx, 6, 30, w - 12, 4, 2, 0xFF33303F);
+        Nebulax.round(ctx, 6, 30, Math.max(4, Math.round((w - 12) * Math.min(1f, cd))), 4, 2, ready ? 0xFF55FF55 : Nebulax.PURPLE);
+        ctx.getMatrices().popMatrix();
+    }
+
+    private static void begin(DrawContext ctx, int w) {
+        Nebulax.begin(ctx, MACE, ctx.getScaledWindowWidth() - w - 6, ctx.getScaledWindowHeight() / 2 + 40, w, 40);
+    }
+
+    // ---------- Shift+Tab: быстрый оверлей с переключателями модулей ----------
+    static class Overlay extends Screen {
+        private int scroll;
+
+        Overlay() {
+            super(Text.literal("Nebulax"));
+        }
+
+        private int pw() { return 150; }
+        private int px() { return width - pw() - 8; }
+        private int py() { return 8; }
+        private int ph() { return height - 16; }
+        private int rows() { return Math.max(1, (ph() - 28) / 16); }
+
+        @Override
+        public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        }
+
+        @Override
+        public void render(DrawContext ctx, int mx, int my, float delta) {
+            Nebulax.round(ctx, px(), py(), pw(), ph(), 8, Nebulax.PANEL);
+            ctx.drawText(textRenderer, Nebulax.t("Quick Overlay"), px() + 8, py() + 7, Nebulax.WHITE, false);
+            for (int i = 0; i < rows() && i + scroll < Nebulax.MODS.size(); i++) {
+                Nebulax.Mod m = Nebulax.MODS.get(i + scroll);
+                int y = py() + 24 + i * 16;
+                boolean hov = Nebulax.inside(mx, my, px() + 4, y, pw() - 8, 15);
+                if (hov) Nebulax.round(ctx, px() + 4, y, pw() - 8, 15, 5, Nebulax.CARD_OFF);
+                ctx.drawText(textRenderer, Nebulax.t(m.name), px() + 9, y + 4, m.on ? Nebulax.WHITE : Nebulax.GREY, false);
+                Nebulax.toggle(ctx, px() + pw() - 28, y + 3, m.on);
+            }
+        }
+
+        @Override
+        public boolean mouseClicked(Click click, boolean doubled) {
+            if (click.button() != 0) return false;
+            for (int i = 0; i < rows() && i + scroll < Nebulax.MODS.size(); i++) {
+                int y = py() + 24 + i * 16;
+                if (Nebulax.inside(click.x(), click.y(), px() + 4, y, pw() - 8, 15)) {
+                    Nebulax.Mod m = Nebulax.MODS.get(i + scroll);
+                    m.on = !m.on;
+                    Nebulax.save();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+            int max = Math.max(0, Nebulax.MODS.size() - rows());
+            scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(vertical)));
+            return true;
+        }
+
+        @Override
+        public boolean shouldPause() {
+            return false;
+        }
+    }
+}

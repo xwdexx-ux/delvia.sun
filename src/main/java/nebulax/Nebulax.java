@@ -404,6 +404,7 @@ public class Nebulax implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Extras.init();
         load();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Nebulax: Menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CAT));
@@ -440,6 +441,7 @@ public class Nebulax implements ClientModInitializer {
             tickWorld(client);
             tickFx(client);
             tickCosmetics(client);
+            Extras.tick(client);
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> {
             if (oldFov >= 0) c.options.getFov().setValue(oldFov);
@@ -855,6 +857,7 @@ public class Nebulax implements ClientModInitializer {
         if (DEATH.on) deathMark(ctx, mc, sh, demo);
         if (LOCKSLOT.on) lockMarks(ctx, sw, sh);
         if (TRACERS.on) tracers(ctx, mc, sw, sh);
+        Extras.draw(ctx, mc, sw, sh, demo);
         if (ITEMOV.on || ITEMHL.on) hotbar(ctx, mc, sw, sh);
         if (mc.currentScreen instanceof Editor) {
             for (Mod m : MODS) if (m.hud && m.movable && m.on && m.box[2] > 0) decorate(ctx, m);
