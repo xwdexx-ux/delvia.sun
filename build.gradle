@@ -8,3 +8,31 @@ dependencies {
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// font and smooth textures are put into the jar here, so no binary files are needed in resources
+processResources {
+    doLast {
+        def base = new File(destinationDir, 'assets/nebulax')
+        def font = new File(base, 'font')
+        def gui = new File(base, 'textures/gui')
+        font.mkdirs()
+        gui.mkdirs()
+        def ttf = new File(font, 'opensans.ttf')
+        if (!ttf.exists()) {
+            def src = rootProject.file('opensans.ttf')
+            if (!src.exists()) throw new GradleException('opensans.ttf is missing in the repository root')
+            ttf.bytes = src.bytes
+        }
+        new File(font, 'ui.json').text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":7,"oversample":6},{"type":"reference","id":"minecraft:default"}]}'
+        ['circle', 'glow'].each { name ->
+            def img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            for (int x = 0; x < 64; x++) for (int y = 0; y < 64; y++) {
+                double d = Math.hypot(x + 0.5 - 32, y + 0.5 - 32)
+                double a = name == 'circle' ? Math.max(0d, Math.min(1d, 32 - d)) : Math.pow(Math.max(0d, 1 - d / 32), 1.6d)
+                img.setRGB(x, y, (((int) (a * 255)) << 24) | 0xFFFFFF)
+            }
+            javax.imageio.ImageIO.write(img, 'png', new File(gui, name + '.png'))
+            new File(gui, name + '.png.mcmeta').text = '{"texture":{"blur":true,"clamp":true}}'
+        }
+    }
+}
