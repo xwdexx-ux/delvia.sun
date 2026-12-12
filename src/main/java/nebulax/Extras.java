@@ -19,6 +19,9 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -31,6 +34,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Дополнительные модули Nebulax. Подключаются тремя вызовами из Nebulax.java:
@@ -76,6 +80,12 @@ public class Extras {
     static final Nebulax.Mod PHRASES = Nebulax.mod("phrases", "Phrases", 2, false, false, false,
             Nebulax.mode("order", "Order", 0, "In order", "Random"));
     static final Nebulax.Mod OVERLAY = Nebulax.mod("overlay", "Quick Overlay", 2, false, false, true);
+    static final Nebulax.Mod FTHELPER = Nebulax.mod("fthelper", "FT Helper", 2, true, true, false,
+            Nebulax.bool("preview", "Preview zone", true),
+            Nebulax.bool("timers", "Timers", true),
+            Nebulax.slider("trap", "Trap size", 2, 5, 3),
+            Nebulax.slider("plast", "Plast size", 3, 9, 5),
+            Nebulax.mode("color", "Color", 4, Nebulax.COLORN));
 
     static KeyBinding emoteKey, phraseKey, overlayKey;
 
@@ -171,7 +181,9 @@ public class Extras {
                 {"Custom Sounds", "Свои звуки"}, {"Kill sound", "Звук убийства"}, {"Totem sound", "Звук тотема"},
                 {"Off", "Выкл"}, {"Level Up", "Уровень"}, {"Bell", "Колокол"}, {"Chime", "Звон"},
                 {"Emotes", "Эмоции"}, {"Phrases", "Фразы"}, {"Order", "Порядок"}, {"In order", "По порядку"}, {"Random", "Случайно"},
-                {"Quick Overlay", "Быстрый оверлей"}, {"Fall", "Падение"}, {"Smash", "Удар"}, {"Ready", "Готово"}
+                {"Quick Overlay", "Быстрый оверлей"}, {"Fall", "Падение"}, {"Smash", "Удар"}, {"Ready", "Готово"},
+                {"FT Helper", "FT Хелпер"}, {"Preview zone", "Зона предикта"}, {"Timers", "Таймеры"},
+                {"Trap size", "Размер трапки"}, {"Plast size", "Размер пласта"}, {"Trap", "Трапка"}, {"Plast", "Пласт"}
         };
         for (String[] r : ru) Nebulax.RU.put(r[0], r[1]);
     }
@@ -183,6 +195,7 @@ public class Extras {
         tickSounds(c);
         tickEmote(c);
         tickWeather(c);
+        tickFt(c);
     }
 
     static void tickKeys(MinecraftClient c) {
@@ -369,6 +382,7 @@ public class Extras {
         if (ARROWTAG.on) arrowTags(ctx, mc, sw, sh, td);
         if (HITRANGE.on) hitRange(ctx, mc, sw, sh, demo);
         if (MACE.on) mace(ctx, mc, sw, sh, demo);
+        if (FTHELPER.on) ftDraw(ctx, mc, sw, sh, demo);
     }
 
     static double reach(Entity from, Entity to) {
@@ -540,6 +554,144 @@ public class Extras {
     private static void begin(DrawContext ctx, int w) {
         Nebulax.begin(ctx, MACE, ctx.getScaledWindowWidth() - w - 6, ctx.getScaledWindowHeight() / 2 + 40, w, 40);
     }
+
+    // ---------- FT Helper: предикты и таймеры трапки / пласта, радиус дезориентации и пыли ----------
+    // По FunTime Wiki: трапка 15 сек, пласт 20 сек (вертикальный) или 60 сек (горизонтальный),
+    // дезориентация и явная пыль действуют в радиусе 10 блоков. Размеры зон трапки и пласта настраиваются ползунками.
+    static class Act {
+        double[] box;
+        long born;
+        int life, kind;
+    }
+    static final List<Act> ACTS = new ArrayList<>();
+    static final float[] lastCd = new float[3];
+
+    // 1 трапка, 2 пласт, 3 дезориентация, 4 явная пыль
+    static int ftKind(ItemStack s) {
+        if (s.isEmpty()) return 0;
+        String n = s.getName().getString().toLowerCase(Locale.ROOT);
+        if (n.contains("трапк")) return 1;
+        if (n.contains("пласт")) return 2;
+        if (n.contains("дезориентац")) return 3;
+        if (n.contains("явная пыль")) return 4;
+        return 0;
+    }
+
+    static double[] zone(MinecraftClient mc, int kind, boolean[] vertical) {
+        var p = mc.player;
+        if (kind == 1) {
+            double cx = p.getX(), cy = p.getY(), cz = p.getZ();
+            if (mc.targetedEntity instanceof LivingEntity le && le != p) {
+                cx = le.getX();
+                cy = le.getY();
+                cz = le.getZ();
+            }
+            int n = FTHELPER.i("trap");
+            double h = n / 2.0, mx = Math.floor(cx) + 0.5, mz = Math.floor(cz) + 0.5, my = Math.floor(cy) - 1;
+            return new double[]{mx - h, my, mz - h, mx + h, my + n, mz + h};
+        }
+        if (kind == 2 && mc.crosshairTarget instanceof BlockHitResult bh) {
+            Direction d = bh.getSide();
+            BlockPos bp = bh.getBlockPos().offset(d);
+            double w = FTHELPER.i("plast"), hw = w / 2.0;
+            double cx = bp.getX() + 0.5, cz = bp.getZ() + 0.5;
+            if (d.getAxis().isVertical()) {
+                vertical[0] = false;
+                return new double[]{cx - hw, bp.getY(), cz - hw, cx + hw, bp.getY() + 1, cz + hw};
+            }
+            vertical[0] = true;
+            if (d.getAxis() == Direction.Axis.X) {
+                return new double[]{bp.getX(), bp.getY(), cz - hw, bp.getX() + 1, bp.getY() + w, cz + hw};
+            }
+            return new double[]{cx - hw, bp.getY(), bp.getZ(), cx + hw, bp.getY() + w, bp.getZ() + 1};
+        }
+        return null;
+    }
+
+    static void box(DrawContext ctx, double[] b, int col, int sw, int sh) {
+        float[][] c = new float[8][];
+        for (int i = 0; i < 8; i++) {
+            c[i] = Nebulax.project((i & 1) == 0 ? b[0] : b[3], (i & 2) == 0 ? b[1] : b[4], (i & 4) == 0 ? b[2] : b[5], sw, sh);
+        }
+        int[][] e = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+        for (int[] k : e) Nebulax.line(ctx, c[k[0]], c[k[1]], col);
+    }
+
+    static void tickFt(MinecraftClient c) {
+        if (!FTHELPER.on || c.player == null || c.world == null) {
+            ACTS.clear();
+            return;
+        }
+        ACTS.removeIf(a -> Nebulax.tickCount - a.born >= a.life);
+        ItemStack hand = c.player.getMainHandStack();
+        int k = ftKind(hand);
+        for (int i = 1; i <= 2; i++) if (i != k) lastCd[i] = 0f;
+        if (k != 1 && k != 2) return;
+        float cd = c.player.getItemCooldownManager().getCooldownProgress(hand, 0f);
+        if (cd > 0.97f && lastCd[k] <= 0f && FTHELPER.b("timers")) {
+            boolean[] v = new boolean[1];
+            double[] z = zone(c, k, v);
+            if (z != null) {
+                Act a = new Act();
+                a.box = z;
+                a.born = Nebulax.tickCount;
+                a.kind = k;
+                a.life = k == 1 ? 300 : (v[0] ? 400 : 1200);
+                ACTS.add(a);
+            }
+        }
+        lastCd[k] = cd;
+    }
+
+    static void ftDraw(DrawContext ctx, MinecraftClient mc, int sw, int sh, boolean demo) {
+        var p = mc.player;
+        int rgb = Nebulax.COLORS[FTHELPER.i("color")] & 0xFFFFFF;
+        int col = 0xFF000000 | rgb;
+        if (FTHELPER.b("preview")) {
+            int k = ftKind(p.getMainHandStack());
+            if (k == 1 || k == 2) {
+                double[] z = zone(mc, k, new boolean[1]);
+                if (z != null) box(ctx, z, col, sw, sh);
+            } else if (k == 3 || k == 4) {
+                for (int i = 0; i < 3; i++) Nebulax.ring(ctx, p.getX(), p.getY() + 0.1 + i * 0.9, p.getZ(), 10, col, sw, sh);
+            }
+        }
+        List<String> left = new ArrayList<>(), right = new ArrayList<>();
+        for (Act a : ACTS) {
+            int sec = (int) Math.ceil((a.life - (Nebulax.tickCount - a.born)) / 20.0);
+            box(ctx, a.box, (0x90 << 24) | rgb, sw, sh);
+            float[] q = Nebulax.project((a.box[0] + a.box[3]) / 2, (a.box[1] + a.box[4]) / 2, (a.box[2] + a.box[5]) / 2, sw, sh);
+            String txt = sec + "s";
+            if (q != null) {
+                ctx.drawText(mc.textRenderer, Nebulax.t(txt), (int) q[0] - mc.textRenderer.getWidth(Nebulax.t(txt)) / 2, (int) q[1] - 4, Nebulax.WHITE, true);
+            }
+            left.add(Nebulax.tr(FTN[a.kind]));
+            right.add(txt);
+        }
+        if (left.isEmpty() && demo) {
+            left.add(Nebulax.tr("Trap"));
+            right.add("12s");
+            left.add(Nebulax.tr("Plast"));
+            right.add("55s");
+        }
+        if (left.isEmpty()) return;
+        int lw = 0, rw = 0;
+        for (int i = 0; i < left.size(); i++) {
+            lw = Math.max(lw, mc.textRenderer.getWidth(Nebulax.t(left.get(i))));
+            rw = Math.max(rw, mc.textRenderer.getWidth(Nebulax.t(right.get(i))));
+        }
+        int w = Math.max(60, lw + rw + 20), h = left.size() * 11 + 6;
+        Nebulax.begin(ctx, FTHELPER, 6, sh / 2 + 60, w, h);
+        Nebulax.round(ctx, 0, 0, w, h, 7, Nebulax.bg(FTHELPER));
+        for (int i = 0; i < left.size(); i++) {
+            ctx.drawText(mc.textRenderer, Nebulax.t(left.get(i)), 5, 5 + i * 11, Nebulax.WHITE, false);
+            int tw = mc.textRenderer.getWidth(Nebulax.t(right.get(i)));
+            ctx.drawText(mc.textRenderer, Nebulax.t(right.get(i)), w - 5 - tw, 5 + i * 11, Nebulax.GREY, false);
+        }
+        ctx.getMatrices().popMatrix();
+    }
+
+    static final String[] FTN = {"", "Trap", "Plast"};
 
     // ---------- Shift+Tab: быстрый оверлей с переключателями модулей ----------
     static class Overlay extends Screen {
