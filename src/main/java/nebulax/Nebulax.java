@@ -131,10 +131,11 @@ public class Nebulax implements ClientModInitializer {
         return m;
     }
 
-    static final String[] COLORN = {"White", "Purple", "Red", "Green", "Aqua", "Yellow"};
-    static final String[] FXN = {"Totem", "Flame", "Stars", "Hearts", "Crit", "Sparks", "Soul"};
+    static final String[] COLORN = {"White", "Purple", "Red", "Green", "Aqua", "Yellow", "Pink", "Orange", "Blue", "Lime"};
+    static final String[] FXN = {"Totem", "Flame", "Stars", "Hearts", "Crit", "Sparks", "Soul", "Glow", "Enchant", "Witch"};
     static final ParticleEffect[] FX = {ParticleTypes.TOTEM_OF_UNDYING, ParticleTypes.FLAME, ParticleTypes.END_ROD,
-            ParticleTypes.HEART, ParticleTypes.CRIT, ParticleTypes.ELECTRIC_SPARK, ParticleTypes.SOUL_FIRE_FLAME};
+            ParticleTypes.HEART, ParticleTypes.CRIT, ParticleTypes.ELECTRIC_SPARK, ParticleTypes.SOUL_FIRE_FLAME,
+            ParticleTypes.GLOW, ParticleTypes.ENCHANT, ParticleTypes.WITCH};
 
     // tab: 0 Visuals, 1 HUD, 2 Utilities
     static final Mod CROSSHAIR = mod("crosshair", "Crosshair", 0, false, false, false,
@@ -336,6 +337,7 @@ public class Nebulax implements ClientModInitializer {
         RU.put("Multiplayer", "Сетевая игра");
         RU.put("Nebulax Settings", "Настройки Nebulax");
         RU.put("Options", "Настройки");
+        RU.put("Settings", "Настройки");
         RU.put("Quit", "Выход");
         RU.put("Death: ", "Смерть: ");
         RU.put("Halo", "Нимб");
@@ -349,7 +351,7 @@ public class Nebulax implements ClientModInitializer {
     static String tr(String s) { return ruLang ? RU.getOrDefault(s, s) : s; }
     static Text t(String s) { return Text.literal(tr(s)).setStyle(ui()); }
 
-    static final int[] COLORS = {0xFFFFFFFF, PURPLE, 0xFFFF5555, 0xFF55FF55, 0xFF55FFFF, 0xFFFFFF55};
+    static final int[] COLORS = {0xFFFFFFFF, PURPLE, 0xFFFF5555, 0xFF55FF55, 0xFF55FFFF, 0xFFFFFF55, 0xFFFF7AC8, 0xFFFFA040, 0xFF5577FF, 0xFFB6FF4A};
 
     // ---------- состояние ----------
     static class Pick {
@@ -376,7 +378,10 @@ public class Nebulax implements ClientModInitializer {
         ctx.drawTexture(RenderPipelines.GUI_TEXTURED, CIRCLE, x, y, u, v, r, r, 32, 32, 64, 64, color);
     }
 
+    static boolean softRound;   // true only while drawing the watermark (it stays rounded)
+
     static void round(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        if (!softRound) r = Math.min(r, 2);   // strict rectangular style: corners 2px at most
         r = Math.min(r, Math.min(w, h) / 2);
         if (r < 1) { ctx.fill(x, y, x + w, y + h, color); return; }
         corner(ctx, x, y, r, 0, 0, color);
@@ -647,7 +652,7 @@ public class Nebulax implements ClientModInitializer {
         DOTS.add(d);
     }
 
-    static final int[] FXCOL = {0xFF7DFF9A, 0xFFFF9A3D, 0xFFFFFFFF, 0xFFFF5C8A, 0xFFFFE066, 0xFF66E0FF, 0xFF4FD8E8};
+    static final int[] FXCOL = {0xFF7DFF9A, 0xFFFF9A3D, 0xFFFFFFFF, 0xFFFF5C8A, 0xFFFFE066, 0xFF66E0FF, 0xFF4FD8E8, 0xFFFFE9A8, 0xFFB48CFF, 0xFFC25CFF};
 
     static void burst(double x, double y, double z, int fx, int n, double spd) {
         for (int i = 0; i < n / 2; i++) {
@@ -925,21 +930,27 @@ public class Nebulax implements ClientModInitializer {
         String brand = "nebulax.pro", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
         var tr = mc.textRenderer;
         int bwid = tr.getWidth(t(brand)), msW = tr.getWidth(t(ms)), fpsW = tr.getWidth(t(fps));
-        int w = bwid + msW + fpsW + 54;
+        int w = bwid + msW + fpsW + 44, h = 18, r = 9;
         boolean mir = WATERMARK.b("mirror");
-        begin(ctx, WATERMARK, (sw - w) / 2, 4, w, 20);
-        round(ctx, 0, 0, w, 20, 10, bg(WATERMARK));
-        ctx.fill(10, 1, w - 10, 2, 0x20FFFFFF);
-        int glint = (int) (System.currentTimeMillis() / 14 % (w + 60)) - 30;
-        ctx.fill(10, 18, w - 10, 19, 0x50A080FF);
-        ctx.fill(Math.max(10, glint), 18, Math.max(10, Math.min(w - 10, glint + 24)), 19, 0xFFD9C8FF);
-        int icon = mir ? w - 11 : 11;
-        round(ctx, icon - 9, 1, 18, 18, 9, 0x30A080FF);
-        logo(ctx, icon, 5);
-        int bx = mir ? w - 25 - bwid : 25, mx = mir ? 16 + fpsW : 35 + bwid, fx = mir ? 8 : 45 + bwid + msW;
-        ctx.drawText(tr, t(brand), bx, 6, WHITE, false);
-        ctx.drawText(tr, t(ms), mx, 6, 0xFFA5A3B4, false);
-        ctx.drawText(tr, t(fps), fx, 6, 0xFFA5A3B4, false);
+        begin(ctx, WATERMARK, (sw - w) / 2, 4, w, h);
+        softRound = true;
+        int a = (int) WATERMARK.s("alpha").val * 255 / 100;
+        // glass: light border, translucent body, top sheen, soft reflection under the plate
+        round(ctx, 0, 0, w, h, r, 0x50FFFFFF);
+        round(ctx, 1, 1, w - 2, h - 2, r - 1, ((a * 6 / 10) << 24) | 0x2B2A3C);
+        ctx.fillGradient(r, 1, w - r, h / 2, 0x44FFFFFF, 0x0AFFFFFF);
+        int sheen = (int) (System.currentTimeMillis() / 18 % (w + 40)) - 20;
+        ctx.fill(Math.max(r, sheen), 2, Math.max(r, Math.min(w - r, sheen + 10)), h - 2, 0x14FFFFFF);
+        ctx.fill(r, h - 3, w - r, h - 2, 0x30C8B4FF);
+        ctx.fillGradient(r, h + 1, w - r, h + 5, 0x22C8B4FF, 0x00C8B4FF);
+        int icon = mir ? w - 10 : 10;
+        round(ctx, icon - 7, 2, 14, 14, 7, 0x30A080FF);
+        logo(ctx, icon, 4);
+        int bx = mir ? w - 22 - bwid : 21, mx = mir ? 14 + fpsW : 29 + bwid, fx = mir ? 7 : 37 + bwid + msW;
+        ctx.drawText(tr, t(brand), bx, 5, WHITE, false);
+        ctx.drawText(tr, t(ms), mx, 5, 0xFFC4C2D2, false);
+        ctx.drawText(tr, t(fps), fx, 5, 0xFFC4C2D2, false);
+        softRound = false;
         ctx.getMatrices().popMatrix();
     }
 
@@ -1357,6 +1368,14 @@ public class Nebulax implements ClientModInitializer {
                             .dimensions(sw(screen) - 106, 6, 100, 20).build());
             boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
             if (!load && !esc && !(screen instanceof NebulaTitle) && !(screen instanceof Accounts)) return;
+            if (!load) for (var b : net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen)) {
+                if (!(b instanceof net.minecraft.client.gui.widget.ButtonWidget) || b.getWidth() <= 30) continue;
+                int nw = Math.min(b.getWidth(), 150), nh = 16;
+                b.setX(b.getX() + (b.getWidth() - nw) / 2);
+                b.setY(b.getY() + (b.getHeight() - nh) / 2);
+                b.setWidth(nw);
+                b.setHeight(nh);
+            }
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (load) ctx.fill(0, 0, s.width, s.height, 0xFF1B0F33);
                 stars(ctx, s.width, s.height);
@@ -1375,7 +1394,7 @@ public class Nebulax implements ClientModInitializer {
                     if (!b.visible) continue;
                     if (load) b.render(ctx, mx, my, delta);
                     else if (!load && b instanceof net.minecraft.client.gui.widget.ButtonWidget && b.getWidth() > 30) {
-                        round(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, b.isHovered() ? 0xFF2D2347 : 0xFF17161C);
+                        round(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 0, b.isHovered() ? 0xFF2D2347 : 0xFF17161C);
                         Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
                         ctx.drawText(mc.textRenderer, label, b.getX() + (b.getWidth() - mc.textRenderer.getWidth(label)) / 2, b.getY() + (b.getHeight() - 8) / 2, WHITE, false);
                     }
@@ -1875,7 +1894,9 @@ public class Nebulax implements ClientModInitializer {
         // the window is drawn at a fixed share of the screen (about 46% of its height, like Pulse)
         private float k() {
             float g = (float) client.getWindow().getScaleFactor();
-            return Math.max(1, Math.round(Math.max(0.5f, Math.min(3f, 0.46f * height / DH)) * g)) / g;
+            int n = Math.max(1, Math.round(Math.max(0.5f, Math.min(3f, 0.40f * height / DH)) * g));
+            while (n > 1 && (n / g * DH > height - 6 || n / g * DW > width - 6)) n--;
+            return n / g;
         }
         private Setting picking;
         private int pickY;
@@ -2266,14 +2287,16 @@ public class Nebulax implements ClientModInitializer {
         }
 
         // layout in a 360-unit-high virtual screen: 0-2 wide buttons, 3-7 small icons
-        private float s() { return height / 360f; }
+        // scale never exceeds 1.0 (compact at Full HD, GUI scale 2) and shrinks on small windows
+        private float s() { return Math.max(0.5f, Math.min(1f, Math.min(height / 360f, width / 400f))); }
+        private int oy() { return Math.max(0, (int) ((height / s() - 360) / 2)); }
         private int[] rect(int i) {
             int c = (int) (width / s() / 2);
-            if (i < 3) return new int[]{c - 85, 151 + i * 20, 171, 16};
-            return new int[]{c - 48 + (i - 3) * 20, 228, 16, 16};
+            if (i < 3) return new int[]{c - 70, 151 + oy() + i * 18, 140, 14};
+            return new int[]{c - 43 + (i - 3) * 18, 211 + oy(), 14, 14};
         }
         private final float[] hov = new float[8];
-        private static final String[] LABEL = {"Singleplayer", "Multiplayer", "Nebulax Settings", "⚙", "", "≡", "☺", "×"};
+        private static final String[] LABEL = {"Singleplayer", "Multiplayer", "Settings", "⚙", "", "≡", "☺", "×"};
 
         @Override
         public boolean shouldCloseOnEsc() { return false; }
@@ -2293,7 +2316,7 @@ public class Nebulax implements ClientModInitializer {
             int w = (int) (width / s()), c = w / 2;
             int tw = textRenderer.getWidth(t("Nebulax"));
             m.pushMatrix();
-            m.translate(c - (tw * 1.4f + 18) / 2, 118);
+            m.translate(c - (tw * 1.4f + 18) / 2, 118 + oy());
             logo(ctx, 6, 1);
             m.translate(18, 1);
             m.scale(1.4f, 1.4f);
@@ -2303,17 +2326,18 @@ public class Nebulax implements ClientModInitializer {
                 int[] r = rect(i);
                 boolean over = inside(mx / s(), my / s(), r[0], r[1], r[2], r[3]);
                 hov[i] += ((over ? 1 : 0) - hov[i]) * Math.min(1f, delta * 0.5f);
-                round(ctx, r[0], r[1], r[2], r[3], 4, net.minecraft.util.math.ColorHelper.lerp(hov[i],
-                        i == 2 ? 0x903B2A7A : 0x80201C2C, i == 2 ? 0xE06B45D0 : 0xD0302A45));
+                round(ctx, r[0], r[1], r[2], r[3], 0, net.minecraft.util.math.ColorHelper.lerp(hov[i],
+                        0x80201C2C, 0xD0302A45));
                 String label = i == 4 ? (ruLang ? "RU" : "EN") : LABEL[i];
-                ctx.drawText(textRenderer, t(label), r[0] + (r[2] - textRenderer.getWidth(t(label))) / 2, r[1] + 4,
-                        over || i == 2 ? WHITE : 0xFFB7B3C9, false);
+                ctx.drawText(textRenderer, t(label), r[0] + (r[2] - textRenderer.getWidth(t(label))) / 2, r[1] + 3,
+                        over ? WHITE : 0xFFB7B3C9, false);
             }
             chip(ctx, client.getSession().getUsername(), 4, 8);
             chip(ctx, "nebulax.pro", w - textRenderer.getWidth(t("nebulax.pro")) - 14, 8);
-            chip(ctx, "Nebulax 1.21.11", 4, 340);
+            int bot = (int) (height / s()) - 20;
+            chip(ctx, "Nebulax 1.21.11", 4, bot);
             String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
-            chip(ctx, time, w - textRenderer.getWidth(t(time)) - 14, 340);
+            chip(ctx, time, w - textRenderer.getWidth(t(time)) - 14, bot);
             m.popMatrix();
         }
 
@@ -2326,7 +2350,8 @@ public class Nebulax implements ClientModInitializer {
                 switch (i) {
                     case 0 -> client.setScreen(new SelectWorldScreen(this));
                     case 1 -> client.setScreen(new MultiplayerScreen(this));
-                    case 2, 5 -> client.setScreen(new Editor());
+                    case 2 -> client.setScreen(new OptionsScreen(this, client.options));
+                    case 5 -> client.setScreen(new Editor());
                     case 3 -> client.setScreen(new OptionsScreen(this, client.options));
                     case 4 -> { ruLang = !ruLang; save(); }
                     case 6 -> client.setScreen(new net.minecraft.client.gui.screen.option.AccessibilityOptionsScreen(this, client.options));
