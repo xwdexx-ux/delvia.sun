@@ -8,6 +8,8 @@
     "HeldItemRendererMixin",
     "SplashOverlayMixin",
     "InGameOverlayMixin",
+    "InGameHudMixin",
+    "HeartTypeMixin",
     "EntityMixin",
     "GameRendererMixin"
   ],
