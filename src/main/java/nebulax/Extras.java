@@ -92,7 +92,7 @@ public class Extras {
             Nebulax.bool("timers", "Timers", true),
             Nebulax.slider("trap", "Trap size", 2, 5, 3),
             Nebulax.slider("plast", "Plast size", 3, 9, 5),
-            Nebulax.mode("color", "Color", 4, Nebulax.COLORN));
+            Nebulax.mode("color", "Color", 4, Nebulax.COLORN), Nebulax.bool("lines", "Lines after placing", false));
 
     static KeyBinding emoteKey, phraseKey, overlayKey;
 
@@ -597,7 +597,7 @@ public class Extras {
             float[] q = Nebulax.project(pos.x, pos.y, pos.z, sw, sh);
             if (q == null) continue;
             Entity o = a.getOwner();
-            String n = o == null ? "?" : (Nebulax.STREAMER.on ? "Player" : o.getName().getString());
+            String n = o == null ? "?" : o.getName().getString();
             String s = n + " " + Math.round(Math.sqrt(a.squaredDistanceTo(mc.player))) + "m";
             int w = mc.textRenderer.getWidth(Nebulax.t(s));
             ctx.drawText(mc.textRenderer, Nebulax.t(s), (int) q[0] - w / 2, (int) q[1] - 12, col, true);
@@ -756,13 +756,13 @@ public class Extras {
                     box(ctx, shown, col, sw, sh);
                 }
             } else if (k == 3 || k == 4) {
-                for (int i = 0; i < 3; i++) Nebulax.ring(ctx, p.getX(), p.getY() + 0.1 + i * 0.9, p.getZ(), 10, col, sw, sh);
+                Nebulax.ring(ctx, p.getX(), p.getY() + 0.1, p.getZ(), 10, col, sw, sh);
             }
         }
         List<String> left = new ArrayList<>(), right = new ArrayList<>();
         for (Act a : ACTS) {
             int sec = (int) Math.ceil((a.life - (Nebulax.tickCount - a.born)) / 20.0);
-            box(ctx, a.box, (0x90 << 24) | rgb, sw, sh);
+            if (FTHELPER.b("lines")) box(ctx, a.box, (0x90 << 24) | rgb, sw, sh);
             float[] q = Nebulax.project((a.box[0] + a.box[3]) / 2, (a.box[1] + a.box[4]) / 2, (a.box[2] + a.box[5]) / 2, sw, sh);
             String txt = sec + "s";
             if (q != null) {

@@ -102,6 +102,7 @@ public class Nebulax implements ClientModInitializer {
         boolean on;
         int ox, oy, bx, by;
         float scale = 1f, anim;
+        long seen, born;
         int[] box = new int[4], xb = new int[4], hb = new int[4];
         int bw, bh;
 
@@ -155,13 +156,13 @@ public class Nebulax implements ClientModInitializer {
     static final Mod TRACERS = mod("tracers", "Tracers", 0, false, false, false,
             slider("range", "Range", 10, 128, 64), mode("from", "From", 0, "Center", "Bottom"),
             mode("color", "Color", 1, COLORN));
-    static final Mod WATERMARK = mod("watermark", "Watermark", 1, true, false, true);
+    static final Mod WATERMARK = mod("watermark", "Watermark", 1, true, true, true);
     static final Mod INVENTORY = mod("inventory", "Inventory", 1, true, true, false);
     static final Mod ARMOR = mod("armor", "Armor", 1, true, true, false, bool("pct", "Percent", true));
     static final Mod KEYS = mod("keys", "Keystrokes", 1, true, true, false);
     static final Mod POTIONS = mod("potions", "Potions", 1, true, true, false);
-    static final Mod TARGET = mod("target", "Target", 1, true, true, false);
-    static final Mod COOLDOWNS = mod("cooldowns", "Cooldowns", 1, true, true, false);
+    static final Mod TARGET = mod("target", "Target", 1, true, true, false, slider("hold", "Hold, s", 0, 30, 3));
+    static final Mod COOLDOWNS = mod("cooldowns", "Cooldowns", 1, true, true, false, bool("onitems", "Seconds on items", true), slider("size", "Text size", 50, 100, 70));
     static final Mod PICKUPS = mod("pickups", "Pickups", 1, true, true, false, slider("sec", "Seconds", 2, 10, 5));
     static final Mod HEAL = mod("heal", "Heal Items", 1, true, true, false);
     static final Mod ITEMOV = mod("itemov", "Item Overlay", 1, false, false, false,
@@ -185,7 +186,7 @@ public class Nebulax implements ClientModInitializer {
             mode("sound", "Sound", 0, "Orb", "Crit", "Anvil", "Amethyst", "Arrow"), slider("vol", "Volume", 10, 100, 60));
     static final Mod WORLDPART = mod("worldpart", "World Particles", 0, false, false, false,
             mode("type", "Type", 0, WPN), slider("amount", "Density", 1, 10, 3));
-    static final Mod PREDICT = mod("predict", "Trajectory", 0, false, false, false, mode("color", "Color", 4, COLORN));
+    static final Mod PREDICT = mod("predict", "Trajectory", 0, false, false, false, mode("color", "Color", 4, COLORN), slider("dot", "Dot size", 20, 150, 50), slider("ring", "Ring size", 1, 10, 3), mode("style", "Line style", 0, "Line", "Dashes", "Dots"), mode("mark", "End marker", 0, "Arrow", "Ring", "Both"), bool("warn", "Red on player", true));
     static final Mod SATURATION = mod("saturation", "Saturation", 1, false, false, true);
     static final Mod DEATH = mod("death", "Death Point", 1, true, true, false);
     static final Mod STREAMER = mod("streamer", "Streamer Mode", 2, false, false, false);
@@ -224,7 +225,9 @@ public class Nebulax implements ClientModInitializer {
     static final Properties saved = new Properties();
     static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("nebulax.properties");
 
-    static final Style UI = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("nebulax", "ui")));
+    static final Style[] UIS = new Style[7];
+    public static Style ui() { return Style.EMPTY; }
+    static final Style UI_OLD = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("nebulax", "ui")));
     static boolean ruLang = false;
     static final Map<String, String> RU = new HashMap<>();
     static {
@@ -312,7 +315,7 @@ public class Nebulax implements ClientModInitializer {
         RU.put("Fullbright", "Фулбрайт");
         RU.put("LMB", "ЛКМ");
         RU.put("RMB", "ПКМ");
-        RU.put("Player", "Игрок");
+        RU.put("Player", "Игрок"); RU.put("Hold, s", "Держать, сек"); RU.put("Seconds on items", "Секунды на предметах"); RU.put("Text size", "Размер текста");
         RU.put("Speed 2", "Скорость 2");
         RU.put("Weakness", "Слабость");
         RU.put("Search", "Поиск");
@@ -334,7 +337,7 @@ public class Nebulax implements ClientModInitializer {
         RU.put("Optimization", "Оптимизация");
     }
     static String tr(String s) { return ruLang ? RU.getOrDefault(s, s) : s; }
-    static Text t(String s) { return Text.literal(tr(s)).setStyle(UI); }
+    static Text t(String s) { return Text.literal(tr(s)).setStyle(ui()); }
 
     static final int[] COLORS = {0xFFFFFFFF, PURPLE, 0xFFFF5555, 0xFF55FF55, 0xFF55FFFF, 0xFFFFFF55};
 
@@ -408,6 +411,7 @@ public class Nebulax implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        screens();
         Extras.init();
         List<String> gone = List.of("autumn", "nimbus", "wings", "accessory", "heal", "falldmg", "tnt",
                 "useprog", "emotes", "phrases", "overlay", "tracers");
@@ -421,6 +425,7 @@ public class Nebulax implements ClientModInitializer {
                 "Nebulax: Lock Slot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, CAT));
         KeyBinding freeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Nebulax: Free Look", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CAT));
+        BINDS.put("Menu", key); BINDS.put("Zoom", zoom); BINDS.put("Lock slot", lockKey); BINDS.put("Free look", freeKey);
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
             int slot = client.player.getInventory().getSelectedSlot();
@@ -837,7 +842,7 @@ public class Nebulax implements ClientModInitializer {
     static final float HUD_SCALE = 0.8f;
 
     static void begin(DrawContext ctx, Mod m, int x, int y, int w, int h) {
-        float sc = (m.movable ? m.scale : 1f) * HUD_SCALE;
+        float sc = (m.movable ? m.scale : 1f) * hudScale();
         int ox = m.movable ? m.ox : 0, oy = m.movable ? m.oy : 0;
         int sw = Math.round(w * sc), sh = Math.round(h * sc);
         m.bx = x;
@@ -847,7 +852,12 @@ public class Nebulax implements ClientModInitializer {
         m.box[0] = px; m.box[1] = py; m.box[2] = sw; m.box[3] = sh;
         m.bw = w; m.bh = h;
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(px, py);
+        long now = System.currentTimeMillis();
+        if (now - m.seen > 200) m.born = now;
+        m.seen = now;
+        float t = Math.min(1f, (now - m.born) / 220f), e = 1f - (1f - t) * (1f - t) * (1f - t);
+        ctx.getMatrices().translate(px + sw * (1f - e) * 0.1f, py + sh * (1f - e) * 0.1f);
+        sc *= 0.8f + 0.2f * e;
         ctx.getMatrices().scale(sc, sc);
     }
 
@@ -859,6 +869,7 @@ public class Nebulax implements ClientModInitializer {
         boolean demo = mc.currentScreen instanceof Editor || mc.currentScreen instanceof ChatScreen;
         for (Mod m : MODS) { Arrays.fill(m.box, 0); Arrays.fill(m.xb, 0); Arrays.fill(m.hb, 0); }
         effects(ctx, mc, sw, sh);
+        if (PREDICT.on) predict(ctx, mc, sw, sh);
         if (WATERMARK.on) watermark(ctx, mc, sw);
         if (INVENTORY.on) inventory(ctx, mc, sw, sh);
         if (ARMOR.on) armor(ctx, mc, sw, sh);
@@ -866,6 +877,7 @@ public class Nebulax implements ClientModInitializer {
         if (POTIONS.on) potions(ctx, mc, demo);
         if (TARGET.on) target(ctx, mc, sw, sh, demo);
         if (COOLDOWNS.on) cooldowns(ctx, mc, sh, demo);
+        if (KEYBINDS.on) keybinds(ctx, mc, sw);
         if (PICKUPS.on) pickups(ctx, mc, sw, sh, demo);
         if (HEAL.on) heal(ctx, mc, sw, sh);
         if (NEARBY.on) nearby(ctx, mc, sw, demo);
@@ -967,21 +979,25 @@ public class Nebulax implements ClientModInitializer {
             lw = Math.max(lw, mc.textRenderer.getWidth(t(left.get(i))));
             rw = Math.max(rw, mc.textRenderer.getWidth(t(right.get(i))));
         }
-        int w = lw + rw + 20, h = left.size() * 11 + 6;
+        int w = Math.max(80, lw + rw + 20), h = left.size() * 11 + 20;
         begin(ctx, POTIONS, 6, 6, w, h);
         round(ctx, 0, 0, w, h, 7, bg(POTIONS));
+        header(ctx, mc, "Potions");
         for (int i = 0; i < left.size(); i++) {
-            ctx.drawText(mc.textRenderer, t(left.get(i)), 5, 5 + i * 11, cols.get(i), false);
+            ctx.drawText(mc.textRenderer, t(left.get(i)), 5, 19 + i * 11, cols.get(i), false);
             int tw = mc.textRenderer.getWidth(t(right.get(i)));
-            ctx.drawText(mc.textRenderer, t(right.get(i)), w - 5 - tw, 5 + i * 11, GREY, false);
+            ctx.drawText(mc.textRenderer, t(right.get(i)), w - 5 - tw, 19 + i * 11, GREY, false);
         }
         ctx.getMatrices().popMatrix();
     }
 
     static void target(DrawContext ctx, MinecraftClient mc, int sw, int sh, boolean demo) {
         LivingEntity tg = mc.targetedEntity instanceof LivingEntity le ? le : null;
+        long now = System.currentTimeMillis();
+        if (tg != null) { held = tg; heldUntil = now + (long) (TARGET.s("hold").val * 1000); }
+        else if (held != null && now < heldUntil && !held.isRemoved() && held.isAlive()) tg = held;
         if (tg == null && !demo) return;
-        String name = tg == null ? "Steve" : (STREAMER.on ? tr("Player") : tg.getName().getString());
+        String name = tg == null ? "Steve" : tg.getName().getString();
         float hp = tg == null ? 20f : tg.getHealth();
         float max = tg == null ? 20f : Math.max(1f, tg.getMaxHealth());
         String hs = String.valueOf(Math.round(hp * 10) / 10.0);
@@ -997,6 +1013,157 @@ public class Nebulax implements ClientModInitializer {
         ctx.getMatrices().popMatrix();
     }
 
+    static final Mod ASPECT = mod("aspect", "Aspect Ratio", 0, false, false, false, slider("ratio", "Width, %", 50, 150, 100));
+    static final Mod TWEAKS = mod("tweaks", "Render Tweaks", 0, false, false, false, bool("hurt", "No hurt shake", true));
+    static final Mod VIEW = mod("viewmodel", "View Model", 0, false, false, false,
+            slider("mx", "Main X", -100, 100, 0), slider("my", "Main Y", -100, 100, 0), slider("ms", "Main size", 50, 200, 100),
+            slider("ox", "Off X", -100, 100, 0), slider("oy", "Off Y", -100, 100, 0), slider("os", "Off size", 50, 200, 100));
+
+    public static float aspect() { return ASPECT.on ? (float) (100.0 / ASPECT.s("ratio").val) : 1f; }
+    public static boolean noHurt() { return TWEAKS.on && TWEAKS.b("hurt"); }
+    public static void hand(net.minecraft.client.util.math.MatrixStack m, net.minecraft.util.Hand hand) {
+        m.push();
+        if (!VIEW.on) return;
+        boolean main = hand == net.minecraft.util.Hand.MAIN_HAND;
+        float side = main ? 1f : -1f, px = side * 0.56f, py = -0.52f, pz = -0.72f;
+        float x = (float) VIEW.s(main ? "mx" : "ox").val / 200f, y = (float) VIEW.s(main ? "my" : "oy").val / 200f;
+        float k = (float) VIEW.s(main ? "ms" : "os").val / 100f;
+        m.translate(px + side * x, py + y, pz);
+        m.scale(k, k, k);
+        m.translate(-px, -py, -pz);
+    }
+
+    static void stars(DrawContext ctx, int w, int h) {
+        long time = System.currentTimeMillis() % 1000000L;
+        for (int i = 0; i < 40; i++) {
+            int y = (int) ((time * (12 + i % 5 * 4) / 1000 + i * 97) % (h + 20)) - 10;
+            int x = (i * 131 + 37) % Math.max(1, w), r = 1 + i % 3, c = ((90 + i % 4 * 35) << 24) | 0xC9B4FF;
+            ctx.fill(x - r, y, x + r + 1, y + 1, c);
+            ctx.fill(x, y - r, x + 1, y + r + 1, c);
+        }
+    }
+
+    static final Mod KEYBINDS = mod("keybinds", "Keybinds", 1, true, true, false);
+    static final java.util.Map<String, KeyBinding> BINDS = new java.util.LinkedHashMap<>();
+
+    static float hudScale() {
+        int g = (int) MinecraftClient.getInstance().getWindow().getScaleFactor();
+        return g >= 3 ? (g - 1f) / g : 1f;
+    }
+
+    static void keybinds(DrawContext ctx, MinecraftClient mc, int sw) {
+        int w = 90, h = BINDS.size() * 10 + 19;
+        begin(ctx, KEYBINDS, sw - w - 6, 60, w, h);
+        round(ctx, 0, 0, w, h, 6, bg(KEYBINDS));
+        header(ctx, mc, "Keybinds");
+        int y = 17;
+        for (var en : BINDS.entrySet()) {
+            String k = en.getValue().getBoundKeyLocalizedText().getString();
+            ctx.drawText(mc.textRenderer, t(en.getKey()), 5, y, en.getValue().isPressed() ? PURPLE : WHITE, false);
+            ctx.drawText(mc.textRenderer, t(k), w - 5 - mc.textRenderer.getWidth(t(k)), y, GREY, false);
+            y += 10;
+        }
+        ctx.getMatrices().popMatrix();
+    }
+
+    public static void splash(DrawContext ctx) {
+        int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
+        ctx.fill(0, 0, w, h, 0xFF1B0F33);
+        stars(ctx, w, h);
+        String[] rows = {"#..#.####.###..#..#.#.....##..#..#", "##.#.#....#..#.#..#.#....#..#.#..#", "#.##.###..###..#..#.#....####..##.",
+                "#..#.#....#..#.#..#.#....#..#.#..#", "#..#.####.###...##..####.#..#.#..#"};
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 34; x++) if (rows[y].charAt(x) == '#')
+            ctx.fill(w / 2 - 68 + x * 4, h / 2 - 10 + y * 4, w / 2 - 64 + x * 4, h / 2 - 6 + y * 4, 0xFFD9C8FF);
+    }
+
+    static boolean chatScroll(Screen s, double mx, double my, double v) {
+        Mod m = at(mx, my);
+        if (m != null && m.movable) {
+            m.scale = (float) Math.max(0.5, Math.min(2.0, m.scale + v * 0.1));
+        } else if (VIEW.on && my > s.height * 0.45 && (mx > s.width * 0.65 || mx < s.width * 0.35)) {
+            boolean main = mx > s.width / 2.0;
+            boolean shift = org.lwjgl.glfw.GLFW.glfwGetKey(MinecraftClient.getInstance().getWindow().getHandle(), 340) == 1;
+            Setting set = VIEW.s(shift ? (main ? "my" : "oy") : (main ? "ms" : "os"));
+            set.val = Math.max(set.min, Math.min(set.max, set.val + v * 5));
+        } else return true;
+        save();
+        return false;
+    }
+
+    static void screens() {
+        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            boolean load = screen instanceof net.minecraft.client.gui.screen.multiplayer.ConnectScreen
+                    || screen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
+            if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> chatScroll(s, mx, my, ver));
+            if (screen instanceof Editor || screen instanceof net.minecraft.client.gui.screen.GameMenuScreen) {
+                long born = System.currentTimeMillis();
+                ScreenEvents.beforeRender(screen).register((s, ctx, mx, my, delta) -> {
+                    float left = 1f - Math.min(1f, (System.currentTimeMillis() - born) / 220f);
+                    ctx.getMatrices().pushMatrix();
+                    ctx.getMatrices().translate(0, left * left * left * 24f);
+                });
+                ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> ctx.getMatrices().popMatrix());
+            }
+            boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
+            if (!load && !esc && !(screen instanceof NebulaTitle)) return;
+            ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
+                if (load) ctx.fill(0, 0, s.width, s.height, 0xFF1B0F33);
+                stars(ctx, s.width, s.height);
+                if (load) {
+                    logo(ctx, s.width / 2, s.height / 2 - 40);
+                    Text name = Text.literal("nebulax").setStyle(ui());
+                    ctx.drawText(mc.textRenderer, name, (s.width - mc.textRenderer.getWidth(name)) / 2, s.height / 2 - 16, WHITE, false);
+                    int p = (int) (System.currentTimeMillis() / 8 % 100);
+                    round(ctx, s.width / 2 - 60, s.height / 2, 120, 3, 1, 0xFF33254F);
+                    round(ctx, s.width / 2 - 60 + p, s.height / 2, 20, 3, 1, PURPLE);
+                }
+                for (var b : net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(s)) {
+                    if (!b.visible) continue;
+                    if (load) b.render(ctx, mx, my, delta);
+                    else if (esc && b instanceof net.minecraft.client.gui.widget.ButtonWidget && b.getWidth() > 30) {
+                        round(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, b.isHovered() ? 0xFF2D2347 : 0xFF17161C);
+                        Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
+                        ctx.drawText(mc.textRenderer, label, b.getX() + (b.getWidth() - mc.textRenderer.getWidth(label)) / 2, b.getY() + (b.getHeight() - 8) / 2, WHITE, false);
+                    }
+                }
+            });
+        });
+    }
+
+    static void header(DrawContext ctx, MinecraftClient mc, String title) {
+        logo(ctx, 10, 3);
+        ctx.drawText(mc.textRenderer, Text.literal(title).setStyle(ui()), 20, 4, WHITE, false);
+    }
+
+    static final java.util.Map<Item, double[]> CD = new java.util.HashMap<>();
+    static int cdSec(Item it, float p) {
+        long now = System.currentTimeMillis();
+        double[] a = CD.get(it);
+        if (a == null || p > a[2] + 0.001) { CD.put(it, new double[]{now, p, p}); return -1; }
+        a[2] = p;
+        if (a[1] - p < 0.002) return -1;
+        return (int) Math.ceil(p * (now - a[0]) / (a[1] - p) / 1000.0);
+    }
+
+    public static void itemCooldown(DrawContext ctx, ItemStack s, int x, int y) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (s.isEmpty() || mc.player == null || !COOLDOWNS.b("onitems")) return;
+        float p = mc.player.getItemCooldownManager().getCooldownProgress(s, 0f);
+        if (p <= 0f) { CD.remove(s.getItem()); return; }
+        int sec = cdSec(s.getItem(), p);
+        if (sec < 0) return;
+        Text text = Text.literal(sec + "s").setStyle(ui());
+        float k = (float) (COOLDOWNS.s("size").val / 100.0);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(x + 8, y + 8);
+        ctx.getMatrices().scale(k, k);
+        ctx.drawText(mc.textRenderer, text, -mc.textRenderer.getWidth(text) / 2, -4, WHITE, true);
+        ctx.getMatrices().popMatrix();
+    }
+
+    static LivingEntity held;
+    static long heldUntil;
+
     static void cooldowns(DrawContext ctx, MinecraftClient mc, int sh, boolean demo) {
         List<ItemStack> stacks = new ArrayList<>();
         List<Float> progs = new ArrayList<>();
@@ -1011,15 +1178,18 @@ public class Nebulax implements ClientModInitializer {
         }
         if (stacks.isEmpty() && demo) { stacks.add(new ItemStack(Items.ENDER_PEARL)); progs.add(0.6f); }
         if (stacks.isEmpty()) return;
-        int w = 84, h = stacks.size() * 18 + 4;
+        int w = 100;
+        for (ItemStack s : stacks) w = Math.max(w, mc.textRenderer.getWidth(t(s.getName().getString())) + 56);
+        int h = stacks.size() * 18 + 18;
         begin(ctx, COOLDOWNS, 6, sh - 90, w, h);
         round(ctx, 0, 0, w, h, 7, bg(COOLDOWNS));
+        header(ctx, mc, "Cooldowns");
         for (int i = 0; i < stacks.size(); i++) {
-            int y = 2 + i * 18;
-            ctx.drawItem(stacks.get(i), 2, y);
-            round(ctx, 22, y + 6, 36, 4, 2, 0xFF33303F);
-            round(ctx, 22, y + 6, Math.max(4, Math.round(36 * progs.get(i))), 4, 2, PURPLE);
-            ctx.drawText(mc.textRenderer, t(Math.round(progs.get(i) * 100) + "%"), 62, y + 5, WHITE, false);
+            int y = 16 + i * 18, sec = cdSec(stacks.get(i).getItem(), progs.get(i));
+            String left = sec < 0 ? "..." : sec + "s";
+            ctx.drawItem(stacks.get(i), 3, y);
+            ctx.drawText(mc.textRenderer, t(stacks.get(i).getName().getString()), 23, y + 4, WHITE, false);
+            ctx.drawText(mc.textRenderer, t(left), w - 5 - mc.textRenderer.getWidth(t(left)), y + 4, GREY, false);
         }
         ctx.getMatrices().popMatrix();
     }
@@ -1107,42 +1277,66 @@ public class Nebulax implements ClientModInitializer {
                         p.getZ() + (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 0.02, -0.04, (Math.random() - 0.5) * 0.02);
             }
         }
-        if (PREDICT.on) predict(c);
+        
     }
 
     // Траектория броска: точки частицами вдоль расчётного пути
-    static void predict(MinecraftClient c) {
+    static void predict(DrawContext ctx, MinecraftClient c, int sw, int sh) {
         var p = c.player;
-        if (tickCount % 2 != 0) return;
-        Item it = p.getMainHandStack().getItem();
+        ItemStack held = p.getMainHandStack();
+        Item it = held.getItem();
         double speed, grav;
         if (it == Items.ENDER_PEARL || it == Items.SNOWBALL || it == Items.EGG) { speed = 1.5; grav = 0.03; }
         else if (it == Items.SPLASH_POTION || it == Items.LINGERING_POTION) { speed = 0.5; grav = 0.05; }
         else if (it == Items.EXPERIENCE_BOTTLE) { speed = 0.7; grav = 0.07; }
+        else if (it == Items.WIND_CHARGE) { speed = 1.5; grav = 0; }
+        else if (it == Items.CROSSBOW && net.minecraft.item.CrossbowItem.isCharged(held)) { speed = 3.15; grav = 0.05; }
         else if (it == Items.TRIDENT && p.isUsingItem()) { speed = 2.5; grav = 0.05; }
         else if (it == Items.BOW && p.isUsingItem()) {
             speed = BowItem.getPullProgress(p.getItemUseTime()) * 3.0;
             grav = 0.05;
             if (speed < 0.3) return;
         } else return;
-        Vec3d pos = p.getEyePos(), vel = p.getRotationVector().multiply(speed);
-        int col = PREDICT.i("color");
-        for (int i = 0; i < 60; i++) {
+        float td = c.getRenderTickCounter().getTickProgress(false);
+        Vec3d pos = p.getCameraPosVec(td), vel = p.getRotationVec(td).multiply(speed), end = null;
+        List<Vec3d> path = new ArrayList<>();
+        path.add(pos.add(vel.multiply(0.5)));
+        boolean player = false;
+        for (int i = 0; i < 80 && end == null; i++) {
             Vec3d next = pos.add(vel);
             var hit = c.world.raycast(new RaycastContext(pos, next, RaycastContext.ShapeType.COLLIDER,
                     RaycastContext.FluidHandling.NONE, p));
-            if (hit.getType() != HitResult.Type.MISS) {
-                Vec3d h = hit.getPos();
-                for (int k = 0; k < 6; k++) {
-                    double a = k * Math.PI / 3;
-                    dust(c, col, 0.8f, h.x + Math.cos(a) * 0.3, h.y + 0.05, h.z + Math.sin(a) * 0.3, 0, 0, 0);
-                }
-                break;
+            if (hit.getType() != HitResult.Type.MISS) next = end = hit.getPos();
+            for (var e : c.world.getOtherEntities(p, new net.minecraft.util.math.Box(pos, next).expand(1))) {
+                if (!(e instanceof LivingEntity)) continue;
+                var at = e.getBoundingBox().expand(0.3).raycast(pos, next);
+                if (at.isPresent()) { next = end = at.get(); player = true; }
             }
+            if (i > 0) path.add(next);
             pos = next;
             vel = vel.multiply(0.99).subtract(0, grav, 0);
-            if (i > 1 && i % 2 == 1) dust(c, col, 0.5f, pos.x, pos.y, pos.z, 0, 0, 0);
         }
+        int col = player && PREDICT.b("warn") ? 0xFFFF5555 : 0xFF000000 | (COLORS[PREDICT.i("color")] & 0xFFFFFF);
+        int style = PREDICT.i("style"), dot = Math.max(1, PREDICT.i("dot") / 30);
+        for (int i = 1; i < path.size(); i++) {
+            Vec3d u = path.get(i - 1), v = path.get(i);
+            float[] from = project(u.x, u.y, u.z, sw, sh), to = project(v.x, v.y, v.z, sw, sh);
+            if (from == null || to == null) continue;
+            if (style == 0 || style == 1 && i % 2 == 0) line(ctx, from, to, col);
+            else if (style == 2) ctx.fill((int) to[0] - dot, (int) to[1] - dot, (int) to[0] + dot, (int) to[1] + dot, col);
+        }
+        if (end == null) return;
+        int mark = PREDICT.i("mark");
+        if (mark > 0) ring(ctx, end.x, end.y + 0.05, end.z, PREDICT.s("ring").val / 10, col, sw, sh);
+        if (mark == 1) return;
+        double bob = Math.sin(System.currentTimeMillis() % 100000 / 180.0) * 0.15;
+        float[] q = project(end.x, end.y + 0.9 + bob, end.z, sw, sh);
+        if (q == null) return;
+        int x = (int) q[0], y = (int) q[1];
+        ctx.fill(x - 2, y - 8, x + 2, y - 2, col);
+        for (int k = 0; k < 6; k++) ctx.fill(x - 6 + k, y - 2 + k, x + 6 - k, y - 1 + k, col);
+        Text far = t((int) new Vec3d(p.getX(), p.getY(), p.getZ()).distanceTo(end) + "m");
+        ctx.drawText(c.textRenderer, far, x - c.textRenderer.getWidth(far) / 2, y - 18, WHITE, true);
     }
 
 
@@ -1178,7 +1372,7 @@ public class Nebulax implements ClientModInitializer {
                 if (p == mc.player) continue;
                 double d = Math.sqrt(p.squaredDistanceTo(mc.player));
                 if (d > r || left.size() >= 8) break;
-                left.add(STREAMER.on ? "Player" : p.getName().getString());
+                left.add(p.getName().getString());
                 right.add(Math.round(d) + "m");
             }
         }
@@ -1193,9 +1387,9 @@ public class Nebulax implements ClientModInitializer {
         begin(ctx, NEARBY, sw - w - 6, 6, w, h);
         round(ctx, 0, 0, w, h, 7, bg(NEARBY));
         for (int i = 0; i < left.size(); i++) {
-            ctx.drawText(mc.textRenderer, t(left.get(i)), 5, 5 + i * 11, WHITE, false);
+            ctx.drawText(mc.textRenderer, t(left.get(i)), 5, 19 + i * 11, WHITE, false);
             int tw = mc.textRenderer.getWidth(t(right.get(i)));
-            ctx.drawText(mc.textRenderer, t(right.get(i)), w - 5 - tw, 5 + i * 11, GREY, false);
+            ctx.drawText(mc.textRenderer, t(right.get(i)), w - 5 - tw, 19 + i * 11, GREY, false);
         }
         ctx.getMatrices().popMatrix();
     }
@@ -1393,7 +1587,7 @@ public class Nebulax implements ClientModInitializer {
     }
 
     static class Editor extends Screen {
-        private static final int SP = 130, DW = 360, DH = 225, ROW = 27, CH = 22;
+        private static final int SP = 130, DW = 316, DH = 198, ROW = 27, CH = 22;
         private int tab = 1, rsX, page = 0;
         private Mod settingsMod, dragMod, resizeMod;
         private Setting sliding;
@@ -1571,7 +1765,7 @@ public class Nebulax implements ClientModInitializer {
                 for (int n = 0; n < cap() && n + scroll * 2 < l.size(); n++) {
                     String h = HELP.get(l.get(n + scroll * 2).id);
                     if (h == null || !in(mx, my, cardX(n), cardY(n), colW(), CH)) continue;
-                    Text tip = Text.literal(h).setStyle(UI);
+                    Text tip = Text.literal(h).setStyle(ui());
                     int w = textRenderer.getWidth(tip) + 12, tx = (int) Math.min(mx + 8, vw() - w - 2), ty = (int) my + 10;
                     round(ctx, tx, ty, w, 15, 5, 0xF52A2340);
                     ctx.drawText(textRenderer, tip, tx + 6, ty + 4, WHITE, false);
@@ -1739,7 +1933,7 @@ public class Nebulax implements ClientModInitializer {
                 return true;
             }
             if (resizeMod != null) {
-                float sc = (float) ((click.x() - rsX) / Math.max(1, resizeMod.bw) / HUD_SCALE);
+                float sc = (float) ((click.x() - rsX) / Math.max(1, resizeMod.bw) / hudScale());
                 resizeMod.scale = Math.max(0.5f, Math.min(2f, sc));
                 return true;
             }
