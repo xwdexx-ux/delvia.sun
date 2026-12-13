@@ -228,11 +228,14 @@ public class Nebulax implements ClientModInitializer {
     static final Style[] UIS = new Style[7];
     static boolean inHud;
     static final java.util.Map<Integer, Style> FONTS = new java.util.HashMap<>();
+    static int pix = 2;
+    static int pixels(float scale) {
+        int g = (int) MinecraftClient.getInstance().getWindow().getScaleFactor();
+        return Math.max(Math.min(g, 2), Math.min(8, (int) (g * hudScale() * scale + 0.5f)));
+    }
     public static Style ui() {
-        double px = MinecraftClient.getInstance().getWindow().getScaleFactor() * (inHud ? hudScale() : 1f) * 100;
-        int best = 100;
-        for (int o : new int[]{75, 100, 150, 200, 225, 300, 375, 400, 450, 500, 600}) if (Math.abs(o - px) < Math.abs(best - px)) best = o;
-        return FONTS.computeIfAbsent(best, o -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("nebulax", "ui" + o))));
+        int o = inHud ? pix : Math.max(1, Math.min(8, (int) MinecraftClient.getInstance().getWindow().getScaleFactor()));
+        return FONTS.computeIfAbsent(o, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("nebulax", "ui" + k))));
     }
     static final Style UI_OLD = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("nebulax", "ui")));
     static boolean ruLang = false;
@@ -850,7 +853,8 @@ public class Nebulax implements ClientModInitializer {
     static final float HUD_SCALE = 0.8f;
 
     static void begin(DrawContext ctx, Mod m, int x, int y, int w, int h) {
-        float sc = (m.movable ? m.scale : 1f) * hudScale();
+        pix = pixels(m.movable ? m.scale : 1f);
+        float sc = pix / (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
         int ox = m.movable ? m.ox : 0, oy = m.movable ? m.oy : 0;
         int sw = Math.round(w * sc), sh = Math.round(h * sc);
         m.bx = x;
@@ -867,6 +871,14 @@ public class Nebulax implements ClientModInitializer {
         ctx.getMatrices().translate(px + sw * (1f - e) * 0.25f, py + sh * (1f - e) * 0.25f);
         sc *= 0.5f + 0.5f * e;
         ctx.getMatrices().scale(sc, sc);
+        if (m != POTIONS && m != COOLDOWNS && m != KEYBINDS && m != WATERMARK && m != TARGET && m != KEYS) {
+            Text title = t(m.name);
+            int tw = MinecraftClient.getInstance().textRenderer.getWidth(title) + 24;
+            int up = py > 16 ? -15 : h + 2;
+            round(ctx, 0, up, tw, 13, 4, bg(m));
+            logo(ctx, 9, up + 1);
+            ctx.drawText(MinecraftClient.getInstance().textRenderer, title, 19, up + 2, WHITE, false);
+        }
     }
 
     // ---------- отрисовка HUD ----------
@@ -877,7 +889,9 @@ public class Nebulax implements ClientModInitializer {
         boolean demo = mc.currentScreen instanceof Editor || mc.currentScreen instanceof ChatScreen;
         for (Mod m : MODS) { Arrays.fill(m.box, 0); Arrays.fill(m.xb, 0); Arrays.fill(m.hb, 0); }
         inHud = true;
+        pix = pixels(1f);
         effects(ctx, mc, sw, sh);
+        extraHud(ctx, mc, sw, sh);
         if (PREDICT.on) predict(ctx, mc, sw, sh);
         if (WATERMARK.on) watermark(ctx, mc, sw);
         if (INVENTORY.on) inventory(ctx, mc, sw, sh);
@@ -1034,7 +1048,7 @@ public class Nebulax implements ClientModInitializer {
     }
 
     static final Mod ASPECT = mod("aspect", "Aspect Ratio", 0, false, false, false, slider("stretch", "Stretch, %", 50, 180, 130));
-    static final Mod TWEAKS = mod("tweaks", "Render Tweaks", 0, false, false, false, bool("hurt", "No hurt shake", true));
+    static final Mod TWEAKS = mod("tweaks", "Render Tweaks", 0, false, false, false, bool("hurt", "No hurt shake", true), bool("fire", "No fire overlay", true));
     static final Mod VIEW = mod("viewmodel", "View Model", 0, false, false, false,
             slider("mx", "Main X", -100, 100, 0), slider("my", "Main Y", -100, 100, 0), slider("ms", "Main size", 50, 200, 100),
             slider("ox", "Off X", -100, 100, 0), slider("oy", "Off Y", -100, 100, 0), slider("os", "Off size", 50, 200, 100));
@@ -1113,14 +1127,46 @@ public class Nebulax implements ClientModInitializer {
                     || screen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?>)) return;
             long born = System.currentTimeMillis();
             ScreenEvents.beforeRender(screen).register((s, ctx, mx, my, delta) -> {
-                float q = Math.min(1f, (System.currentTimeMillis() - born) / 350f) - 1f;
-                float k = 0.75f + 0.25f * (1f + 2.7f * q * q * q + 1.7f * q * q);
+                float q = Math.min(1f, (System.currentTimeMillis() - born) / (float) ANIM.s("speed").val) - 1f;
+                int type = ANIM.i("type");
+                float k = !ANIM.on || type == 1 ? 1f : type == 0 ? 0.75f + 0.25f * (1f + 2.7f * q * q * q + 1.7f * q * q) : 1f + 0.3f * q * q;
                 ctx.getMatrices().pushMatrix();
-                ctx.getMatrices().translate(s.width / 2f * (1 - k), s.height / 2f * (1 - k));
+                ctx.getMatrices().translate(s.width / 2f * (1 - k), s.height / 2f * (1 - k) + (ANIM.on && type == 1 ? -q * q * q * 60f : 0));
                 ctx.getMatrices().scale(k, k);
             });
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> ctx.getMatrices().popMatrix());
         });
+    }
+
+    static final Mod ANIM = mod("menuanim", "Menu Animations", 0, false, false, true,
+            mode("type", "Style", 0, "Spring", "Slide up", "Zoom"), slider("speed", "Time, ms", 150, 800, 350));
+    static final Mod HITMARK = mod("hitmark", "Hit Marker", 0, false, false, false);
+    static final Mod LOWHP = mod("lowhp", "Low HP Glow", 0, false, false, false, slider("hp", "Below HP", 2, 16, 8));
+    static final Mod INFO = mod("info", "Info", 1, true, true, false);
+    public static boolean noFire() { return TWEAKS.on && TWEAKS.b("fire"); }
+
+    static void extraHud(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
+        if (HITMARK.on && hitTicks > 0) {
+            int cx = sw / 2, cy = sh / 2, c = (Math.min(255, hitTicks * 45) << 24) | 0xFFFFFF;
+            for (int i = 3; i < 7; i++) for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2)
+                ctx.fill(cx + a * i, cy + b * i, cx + a * i + 1, cy + b * i + 1, c);
+        }
+        if (LOWHP.on && mc.player.getHealth() < LOWHP.s("hp").val) {
+            int a = 90 + (int) (60 * Math.sin(System.currentTimeMillis() % 100000 / 200.0));
+            ctx.fillGradient(0, 0, sw, sh / 5, (a << 24) | 0xFF3355, 0x00FF3355);
+            ctx.fillGradient(0, sh - sh / 5, sw, sh, 0x00FF3355, (a << 24) | 0xFF3355);
+        }
+        if (INFO.on) {
+            String xyz = (int) Math.floor(mc.player.getX()) + " " + (int) Math.floor(mc.player.getY()) + " " + (int) Math.floor(mc.player.getZ());
+            double dx = mc.player.getVelocity().x, dz = mc.player.getVelocity().z;
+            String bps = String.format(java.util.Locale.ROOT, "%.1f b/s", Math.hypot(dx, dz) * 20);
+            int w = Math.max(70, Math.max(mc.textRenderer.getWidth(t(xyz)), mc.textRenderer.getWidth(t(bps))) + 12);
+            begin(ctx, INFO, 6, sh - 130, w, 26);
+            round(ctx, 0, 0, w, 26, 6, bg(INFO));
+            ctx.drawText(mc.textRenderer, t(xyz), 6, 3, WHITE, false);
+            ctx.drawText(mc.textRenderer, t(bps), 6, 14, GREY, false);
+            ctx.getMatrices().popMatrix();
+        }
     }
 
     static void screens() {
@@ -1129,7 +1175,7 @@ public class Nebulax implements ClientModInitializer {
                     || screen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> chatScroll(s, mx, my, ver));
             boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
-            if (!load && !esc && !(screen instanceof NebulaTitle)) return;
+            if (!load && !esc && !(screen instanceof NebulaTitle) && !(screen instanceof Editor)) return;
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (load) ctx.fill(0, 0, s.width, s.height, 0xFF1B0F33);
                 stars(ctx, s.width, s.height);
@@ -1176,11 +1222,16 @@ public class Nebulax implements ClientModInitializer {
         if (p <= 0f) { CD.remove(s.getItem()); return; }
         int sec = cdSec(s.getItem(), p);
         if (sec < 0) return;
-        Text text = Text.literal(sec + "s").setStyle(ui());
-        float k = (float) (COOLDOWNS.s("size").val / 100.0);
+        Text text;
+        float g = (float) mc.getWindow().getScaleFactor();
+        int p2 = Math.max(1, Math.round(g * (float) COOLDOWNS.s("size").val / 100f)), old = pix;
+        boolean was = inHud;
+        inHud = true; pix = Math.min(8, p2);
+        text = Text.literal(sec + "s").setStyle(ui());
+        inHud = was; pix = old;
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(x + 8, y + 8);
-        ctx.getMatrices().scale(k, k);
+        ctx.getMatrices().scale(p2 / g, p2 / g);
         ctx.drawText(mc.textRenderer, text, -mc.textRenderer.getWidth(text) / 2, -4, WHITE, true);
         ctx.getMatrices().popMatrix();
     }
