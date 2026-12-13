@@ -4,6 +4,9 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "CameraMixin",
+    "DrawContextMixin",
+    "HeldItemRendererMixin",
+    "SplashOverlayMixin",
     "EntityMixin",
     "GameRendererMixin"
   ],
