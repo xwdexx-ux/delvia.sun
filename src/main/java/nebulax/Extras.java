@@ -59,11 +59,14 @@ public class Extras {
             Nebulax.mode("type", "Type", 0, "Crown", "Horns", "Cat Ears"),
             Nebulax.mode("color", "Color", 5, Nebulax.COLORN));
     static final Nebulax.Mod WEATHER = Nebulax.mod("weather", "Custom Weather", 0, false, false, false,
-            Nebulax.mode("type", "Weather", 0, "Snow", "Blizzard", "Rain", "Puddles", "Thunder"),
+            Nebulax.mode("type", "Weather", 0, "Snow", "Blizzard", "Rain", "Puddles", "Thunder", "Screen Stars", "Spring", "Summer", "Autumn"),
             Nebulax.slider("amount", "Intensity", 1, 10, 4),
             Nebulax.slider("wind", "Wind", 0, 100, 30),
             Nebulax.slider("haze", "Haze", 0, 100, 30),
-            Nebulax.bool("puddles", "Puddles", true));
+            Nebulax.bool("puddles", "Puddles", true),
+            Nebulax.slider("count", "Count", 10, 150, 40),
+            Nebulax.slider("speed", "Speed", 20, 300, 100),
+            Nebulax.slider("size", "Size", 50, 300, 100));
     static final Nebulax.Mod ATMOS = Nebulax.mod("atmos", "Atmosphere", 0, false, false, false,
             Nebulax.mode("preset", "Preset", 0, "Dusk", "Sunset", "Night", "Overcast", "Dawn", "Toxic"),
             Nebulax.slider("power", "Intensity", 10, 100, 50),
@@ -367,7 +370,7 @@ public class Extras {
 
     // ---------- погода ----------
     static void tickWeather(MinecraftClient c) {
-        if (!WEATHER.on || c.player == null || c.world == null) {
+        if (!WEATHER.on || WEATHER.i("type") >= 5 || c.player == null || c.world == null) {
             WP.clear();
             RIPS.clear();
             return;
@@ -426,6 +429,7 @@ public class Extras {
 
     static void weatherDraw(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
         int type = WEATHER.i("type");
+        if (type >= 5) { Nebulax.stars(ctx, sw, sh); return; }
         boolean puddles = WEATHER.b("puddles") || type == 3;
         boolean sky = mc.world.isSkyVisible(mc.player.getBlockPos());
         if (sky) {
