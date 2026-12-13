@@ -11,7 +11,12 @@
     "InGameHudMixin",
     "HeartTypeMixin",
     "EntityMixin",
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "OverlayTextureMixin",
+    "EquipmentRendererMixin",
+    "HandledScreenAccessor",
+    "TotemMixin",
+    "ItemEntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
