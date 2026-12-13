@@ -59,8 +59,15 @@ public class Extras {
             Nebulax.mode("type", "Type", 0, "Crown", "Horns", "Cat Ears"),
             Nebulax.mode("color", "Color", 5, Nebulax.COLORN));
     static final Nebulax.Mod WEATHER = Nebulax.mod("weather", "Custom Weather", 0, false, false, false,
-            Nebulax.mode("type", "Type", 0, "Snow", "Blizzard", "Rain", "Puddles"),
-            Nebulax.slider("amount", "Density", 1, 10, 4));
+            Nebulax.mode("type", "Weather", 0, "Snow", "Blizzard", "Rain", "Puddles", "Thunder"),
+            Nebulax.slider("amount", "Intensity", 1, 10, 4),
+            Nebulax.slider("wind", "Wind", 0, 100, 30),
+            Nebulax.slider("haze", "Haze", 0, 100, 30),
+            Nebulax.bool("puddles", "Puddles", true));
+    static final Nebulax.Mod ATMOS = Nebulax.mod("atmos", "Atmosphere", 0, false, false, false,
+            Nebulax.mode("preset", "Preset", 0, "Dusk", "Sunset", "Night", "Overcast", "Dawn", "Toxic"),
+            Nebulax.slider("power", "Intensity", 10, 100, 50),
+            Nebulax.bool("stars", "Stars", true));
     static final Nebulax.Mod ARROWTAG = Nebulax.mod("arrowtag", "Arrow Nametag", 0, false, false, false,
             Nebulax.slider("range", "Range", 16, 128, 64),
             Nebulax.mode("color", "Color", 5, Nebulax.COLORN));
@@ -183,6 +190,9 @@ public class Extras {
                 {"Emotes", "Эмоции"}, {"Phrases", "Фразы"}, {"Order", "Порядок"}, {"In order", "По порядку"}, {"Random", "Случайно"},
                 {"Quick Overlay", "Быстрый оверлей"}, {"Fall", "Падение"}, {"Smash", "Удар"}, {"Ready", "Готово"},
                 {"FT Helper", "FT Хелпер"}, {"Preview zone", "Зона предикта"}, {"Timers", "Таймеры"},
+                {"Intensity", "Сила осадков"}, {"Wind", "Ветер"}, {"Haze", "Плотность дымки"}, {"Weather", "Погода"}, {"Snow", "Снегопад"}, {"Thunder", "Гроза"},
+                {"Atmosphere", "Атмосфера"}, {"Preset", "Пресет"}, {"Dusk", "Сумерки"}, {"Sunset", "Закат"}, {"Night", "Ночь"},
+                {"Overcast", "Пасмурно"}, {"Dawn", "Рассвет"}, {"Toxic", "Токсик"}, {"Stars", "Звёзды"},
                 {"Trap size", "Размер трапки"}, {"Plast size", "Размер пласта"}, {"Trap", "Трапка"}, {"Plast", "Пласт"}
         };
         for (String[] r : ru) Nebulax.RU.put(r[0], r[1]);
@@ -302,6 +312,59 @@ public class Extras {
         emoteLeft--;
     }
 
+    // ---------- небо и атмосфера ----------
+    static float flash = 0f;
+    static int flashWait = 120;
+
+    static final int[] SKY_TOP = {0xB0201848, 0x90402060, 0xC0050818, 0x90606670, 0x80305080, 0x80103010};
+    static final int[] SKY_HOR = {0x70C0508A, 0xA0FF7A30, 0x80102048, 0x90909AA2, 0x80FFB070, 0x8070D040};
+    static final double[][] STARS = new double[70][3];
+    static {
+        java.util.Random rnd = new java.util.Random(7);
+        for (double[] s : STARS) {
+            double az = rnd.nextDouble() * Math.PI * 2, el = Math.toRadians(10 + rnd.nextDouble() * 75);
+            s[0] = Math.cos(el) * Math.cos(az);
+            s[1] = Math.sin(el);
+            s[2] = Math.cos(el) * Math.sin(az);
+        }
+    }
+
+    // Линия горизонта на экране по наклону камеры
+    static int horizonY(int sh) {
+        double half = Math.tan(Math.toRadians(Nebulax.camFov) / 2);
+        double y = sh / 2.0 - Math.tan(Math.toRadians(Nebulax.camPitch)) / half * sh / 2.0;
+        return (int) Math.max(0, Math.min(sh, y));
+    }
+
+    // Плавный градиент от верха экрана до горизонта (полосками)
+    static void skyTint(DrawContext ctx, int sw, int sh, int top, int hor, double power) {
+        int hy = horizonY(sh);
+        if (hy <= 0) return;
+        for (int y = 0; y < hy; y += 3) {
+            float t = (float) y / hy;
+            int c = net.minecraft.util.math.ColorHelper.lerp(t, top, hor);
+            int a = (int) Math.min(255, ((c >>> 24) & 255) * power);
+            ctx.fill(0, y, sw, Math.min(hy, y + 3), (a << 24) | (c & 0xFFFFFF));
+        }
+    }
+
+    static void atmosDraw(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
+        if (!mc.world.isSkyVisible(mc.player.getBlockPos()) || Nebulax.camPos == null) return;
+        int p = ATMOS.i("preset");
+        double power = ATMOS.i("power") / 60.0;
+        skyTint(ctx, sw, sh, SKY_TOP[p], SKY_HOR[p], power);
+        if (!ATMOS.b("stars") || (p != 0 && p != 2 && p != 5)) return;
+        int hy = horizonY(sh);
+        double time = (Nebulax.tickCount + td) / 14.0;
+        for (int i = 0; i < STARS.length; i++) {
+            double[] s = STARS[i];
+            float[] q = Nebulax.project(Nebulax.camPos.x + s[0] * 100, Nebulax.camPos.y + s[1] * 100, Nebulax.camPos.z + s[2] * 100, sw, sh);
+            if (q == null || q[1] > hy - 4) continue;
+            int a = (int) ((0.35 + 0.35 * Math.sin(time + i * 1.7)) * 255 * Math.min(1.0, power));
+            Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], 2.5f + (i % 3), (a << 24) | 0xF4F0FF);
+        }
+    }
+
     // ---------- погода ----------
     static void tickWeather(MinecraftClient c) {
         if (!WEATHER.on || c.player == null || c.world == null) {
@@ -311,6 +374,19 @@ public class Extras {
         }
         int type = WEATHER.i("type"), dens = WEATHER.i("amount");
         boolean rain = type >= 2;
+        boolean puddles = WEATHER.b("puddles") || type == 3;
+        double wind = WEATHER.i("wind") / 50.0;
+        if (type == 4 && c.world.isSkyVisible(c.player.getBlockPos())) {
+            if (flashWait-- <= 0) {
+                flash = 1f;
+                flashWait = 90 + (int) (Math.random() * 260);
+                c.player.playSound(SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 0.6f, 0.85f + (float) Math.random() * 0.3f);
+            } else if (flash < 0.35f && flash > 0.2f && Math.random() < 0.12) {
+                flash = 0.9f;
+            }
+        }
+        flash *= 0.82f;
+        if (flash < 0.02f) flash = 0f;
         Iterator<P> it = WP.iterator();
         while (it.hasNext()) {
             P q = it.next();
@@ -321,11 +397,11 @@ public class Extras {
             BlockPos bp = BlockPos.ofFloored(q.x, q.y, q.z);
             boolean solid = !c.world.getBlockState(bp).isAir();
             if (solid || q.age >= q.life) {
-                if (solid && rain && RIPS.size() < 24 && Math.random() < (type == 3 ? 0.5 : 0.08)) {
+                if (solid && rain && RIPS.size() < 24 && Math.random() < (puddles ? 0.5 : 0.08)) {
                     Rip r = new Rip();
                     r.x = q.x; r.y = bp.getY() + 1.02; r.z = q.z;
                     r.born = Nebulax.tickCount;
-                    r.life = type == 3 ? 40 : 16;
+                    r.life = puddles ? 40 : 16;
                     RIPS.add(r);
                 }
                 it.remove();
@@ -340,9 +416,9 @@ public class Extras {
             P q = new P();
             q.x = x; q.y = y; q.z = z;
             switch (type) {
-                case 0 -> { q.vx = (Math.random() - 0.5) * 0.02; q.vy = -0.05 - Math.random() * 0.03; q.vz = (Math.random() - 0.5) * 0.02; q.life = 220; }
-                case 1 -> { q.vx = -0.22 - Math.random() * 0.08; q.vy = -0.07; q.vz = 0.05 + (Math.random() - 0.5) * 0.05; q.life = 120; }
-                default -> { q.vx = -0.02; q.vy = -0.85; q.vz = 0; q.life = 40; }
+                case 0 -> { q.vx = (Math.random() - 0.5) * 0.02 - 0.03 * wind; q.vy = -0.05 - Math.random() * 0.03; q.vz = (Math.random() - 0.5) * 0.02; q.life = 220; }
+                case 1 -> { q.vx = (-0.22 - Math.random() * 0.08) * (0.4 + wind * 0.6); q.vy = -0.07; q.vz = 0.05 + (Math.random() - 0.5) * 0.05; q.life = 120; }
+                default -> { q.vx = -0.02 - 0.06 * wind; q.vy = -0.85; q.vz = 0; q.life = 40; }
             }
             WP.add(q);
         }
@@ -350,7 +426,19 @@ public class Extras {
 
     static void weatherDraw(DrawContext ctx, MinecraftClient mc, int sw, int sh, float td) {
         int type = WEATHER.i("type");
-        if (type == 1 && mc.world.isSkyVisible(mc.player.getBlockPos())) ctx.fill(0, 0, sw, sh, 0x22E8F0FF);
+        boolean puddles = WEATHER.b("puddles") || type == 3;
+        boolean sky = mc.world.isSkyVisible(mc.player.getBlockPos());
+        if (sky) {
+            // небо темнеет и затягивается дымкой
+            double power = 0.5 + WEATHER.i("amount") * 0.07;
+            if (!ATMOS.on) {
+                if (type >= 2) skyTint(ctx, sw, sh, type == 4 ? 0xA0262B38 : 0x80404858, type == 4 ? 0x70505868 : 0x60808A98, power);
+                else skyTint(ctx, sw, sh, 0x50A8B8D0, 0x40D8E4F0, power * 0.7);
+            }
+            int haze = (int) (WEATHER.i("haze") / 100.0 * 0x58);
+            if (haze > 0) ctx.fill(0, 0, sw, sh, (haze << 24) | (type < 2 ? 0xE6EEF8 : type == 4 ? 0x4A5062 : 0x7C8696));
+            if (flash > 0f) ctx.fill(0, 0, sw, sh, ((int) (flash * 0x70) << 24) | 0xE8E8FF);
+        }
         for (P q : WP) {
             float[] a = Nebulax.project(q.x + q.vx * td, q.y + q.vy * td, q.z + q.vz * td, sw, sh);
             if (a == null) continue;
@@ -366,7 +454,7 @@ public class Extras {
             float k = Math.min(1f, (Nebulax.tickCount - r.born + td) / r.life);
             int col = ((int) (200 * (1 - k)) << 24) | 0xA8C8FF;
             Nebulax.ring(ctx, r.x, r.y, r.z, 0.1 + k * 0.6, col, sw, sh);
-            if (type == 3) Nebulax.ring(ctx, r.x, r.y, r.z, 0.05 + k * 0.9, col, sw, sh);
+            if (puddles) Nebulax.ring(ctx, r.x, r.y, r.z, 0.05 + k * 0.9, col, sw, sh);
         }
     }
 
@@ -374,6 +462,7 @@ public class Extras {
     public static void draw(DrawContext ctx, MinecraftClient mc, int sw, int sh, boolean demo) {
         if (mc.world == null || mc.player == null) return;
         float td = mc.getRenderTickCounter().getTickProgress(false);
+        if (ATMOS.on) atmosDraw(ctx, mc, sw, sh, td);
         if (WEATHER.on) weatherDraw(ctx, mc, sw, sh, td);
         if (BODYGLOW.on) bodyGlow(ctx, mc, sw, sh, td);
         boolean third = !mc.options.getPerspective().isFirstPerson();

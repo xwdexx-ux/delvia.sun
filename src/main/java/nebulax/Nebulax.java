@@ -1377,17 +1377,17 @@ public class Nebulax implements ClientModInitializer {
     }
 
     // ---------- меню ----------
-    static int rowH(Setting s) { return s.type == 1 ? 26 : 16; }
+    static int rowH(Setting s) { return s.type == 1 ? 26 : s.type == 2 ? 30 : 18; }
 
     static int[] rowYs(Mod m) {
         int[] ys = new int[m.settings.length];
-        int y = 22;
+        int y = 28;
         for (int i = 0; i < ys.length; i++) { ys[i] = y; y += rowH(m.settings[i]); }
         return ys;
     }
 
     static int panelH(Mod m) {
-        int h = 26;
+        int h = 34;
         for (Setting s : m.settings) h += rowH(s);
         return h + (m == CROSSHAIR ? 46 : 0);
     }
@@ -1425,7 +1425,7 @@ public class Nebulax implements ClientModInitializer {
         private int pickY;
         private float open;
         private static final Map<String, String> HELP = Map.ofEntries(
-                Map.entry("predict", "Траектория стрел и бросков"), Map.entry("saturation", "Сытость прямо на полоске голода"), Map.entry("killfx", "Эффект при убийстве"), Map.entry("totemfx", "Эффект при срабатывании тотема"), Map.entry("jump", "Круги при прыжке"), Map.entry("worldpart", "Частицы вокруг тебя"), Map.entry("trails", "След за игроком"), Map.entry("hitbubble", "Пузырь при ударе"), Map.entry("bodyglow", "Свечение вокруг тела"), Map.entry("weather", "Своя погода"), Map.entry("arrowtag", "Метки над стрелами"), Map.entry("inventory", "Инвентарь на экране"), Map.entry("pickups", "Что ты подобрал"), Map.entry("itemov", "Подсветка предметов"), Map.entry("itemhl", "Свечение новых предметов"), Map.entry("death", "Место смерти"), Map.entry("nearby", "Игроки поблизости"), Map.entry("hitrange", "Дистанция удара"), Map.entry("mace", "Помощник с булавой"), Map.entry("streamer", "Режим для стрима"), Map.entry("lockslot", "Блокирует слот на G"), Map.entry("autocmd", "Команды по расписанию"), Map.entry("sounds", "Свои звуки"), 
+                Map.entry("predict", "Траектория стрел и бросков"), Map.entry("saturation", "Сытость прямо на полоске голода"), Map.entry("killfx", "Эффект при убийстве"), Map.entry("totemfx", "Эффект при срабатывании тотема"), Map.entry("jump", "Круги при прыжке"), Map.entry("worldpart", "Частицы вокруг тебя"), Map.entry("trails", "След за игроком"), Map.entry("hitbubble", "Пузырь при ударе"), Map.entry("bodyglow", "Свечение вокруг тела"), Map.entry("weather", "Дождь, гроза, снег, ветер и дымка"), Map.entry("atmos", "Цвет неба: сумерки, закат, ночь и звёзды"), Map.entry("arrowtag", "Метки над стрелами"), Map.entry("inventory", "Инвентарь на экране"), Map.entry("pickups", "Что ты подобрал"), Map.entry("itemov", "Подсветка предметов"), Map.entry("itemhl", "Свечение новых предметов"), Map.entry("death", "Место смерти"), Map.entry("nearby", "Игроки поблизости"), Map.entry("hitrange", "Дистанция удара"), Map.entry("mace", "Помощник с булавой"), Map.entry("streamer", "Режим для стрима"), Map.entry("lockslot", "Блокирует слот на G"), Map.entry("autocmd", "Команды по расписанию"), Map.entry("sounds", "Свои звуки"), 
                 Map.entry("crosshair", "Свой прицел: форма, размер, цвет"), Map.entry("targetesp", "Подсвечивает цель, по которой бьёшь"),
                 Map.entry("chinahat", "Шляпа над головой"), Map.entry("hitfx", "Частицы при ударе"),
                 Map.entry("hitsound", "Звук при попадании"), Map.entry("watermark", "Плашка Nebulax на экране"),
@@ -1583,24 +1583,40 @@ public class Nebulax implements ClientModInitializer {
         private void renderSettings(DrawContext ctx, int sx, int sy) {
             Mod m = settingsMod;
             round(ctx, sx, sy, SP, panelH(m), 10, PANEL);
-            ctx.drawText(textRenderer, t(m.name), sx + 8, sy + 8, WHITE, false);
+            // заголовок как у Pulse: значок-шестерёнка и «Название Settings»
+            round(ctx, sx + 8, sy + 8, 9, 9, 4, GREY);
+            round(ctx, sx + 10, sy + 10, 5, 5, 2, 0xFF120F1C);
+            String title = tr(m.name) + (ruLang ? " — настройки" : " Settings");
+            if (textRenderer.getWidth(t(title)) > SP - 34) title = tr(m.name);
+            ctx.drawText(textRenderer, t(title), sx + 22, sy + 9, WHITE, false);
+            ctx.fill(sx + 8, sy + 23, sx + SP - 8, sy + 24, 0xFF1E1A2B);
             int[] ys = rowYs(m);
             for (int i = 0; i < m.settings.length; i++) {
                 Setting s = m.settings[i];
                 int ry = sy + ys[i];
                 if (s.type == 0) {
                     ctx.drawText(textRenderer, t(s.label), sx + 8, ry + 2, s.b() ? WHITE : GREY, false);
-                    toggle(ctx, sx + 104, ry, s.b());
+                    checkbox(ctx, sx + 112, ry, s.b());
                 } else if (s.type == 1) {
-                    ctx.drawText(textRenderer, t(tr(s.label) + ": " + s.i()), sx + 8, ry + 1, PURPLE, false);
-                    ctx.fill(sx + 8, ry + 16, sx + 122, ry + 18, SW_OFF);
-                    int k = sx + 8 + (int) ((s.val - s.min) / (s.max - s.min) * 114);
-                    ctx.fill(sx + 8, ry + 16, k, ry + 18, PURPLE);
-                    ctx.fill(k - 2, ry + 13, k + 3, ry + 21, WHITE);
+                    ctx.drawText(textRenderer, t(s.label), sx + 8, ry, 0xFFC9C5D6, false);
+                    Text v = t(String.valueOf(s.i()));
+                    ctx.drawText(textRenderer, v, sx + 122 - textRenderer.getWidth(v), ry, PURPLE, false);
+                    int tx = sx + 8, tw = 114;
+                    int kx = tx + (int) ((s.val - s.min) / (s.max - s.min) * tw);
+                    round(ctx, tx, ry + 14, tw, 3, 1, SW_OFF);
+                    if (kx > tx) round(ctx, tx, ry + 14, kx - tx, 3, 1, SW_ON);
+                    int th = Math.max(tx + 4, Math.min(tx + tw - 4, kx));
+                    round(ctx, th - 4, ry + 11, 9, 9, 4, PURPLE);
+                    round(ctx, th - 2, ry + 13, 5, 5, 2, 0xFF120F1C);
                 } else {
-                    String v = s.modes[s.i()];
-                    ctx.drawText(textRenderer, t(s.label), sx + 8, ry + 2, GREY, false);
-                    ctx.drawText(textRenderer, t(v), sx + 122 - textRenderer.getWidth(t(v)), ry + 2, PURPLE, false);
+                    ctx.drawText(textRenderer, t(s.label), sx + 8, ry, 0xFFC9C5D6, false);
+                    round(ctx, sx + 8, ry + 11, 114, 15, 5, CARD_OFF);
+                    ctx.drawText(textRenderer, t(s.modes[s.i()]), sx + 14, ry + 15, WHITE, false);
+                    int cx = sx + 111, cy = ry + 17;
+                    for (int d = 0; d < 4; d++) {
+                        ctx.fill(cx + d, cy + d, cx + d + 1, cy + d + 1, GREY);
+                        ctx.fill(cx + 6 - d, cy + d, cx + 7 - d, cy + d + 1, GREY);
+                    }
                 }
             }
             if (m == CROSSHAIR) {
@@ -1645,7 +1661,7 @@ public class Nebulax implements ClientModInitializer {
                     if (!in(mx, my, spX(), spy + ys[i] - 2, SP, rowH(s))) continue;
                     if (s.type == 0) s.val = s.b() ? 0 : 1;
                     else if (s.type == 1) { sliding = s; slide(mx); }
-                    else { picking = s; pickY = spy + ys[i] + 14; }
+                    else { picking = s; pickY = spy + ys[i] + 27; }
                     save();
                     break;
                 }
