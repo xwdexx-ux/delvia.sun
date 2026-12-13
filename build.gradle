@@ -39,6 +39,10 @@ processResources {
             if (!src.exists()) throw new GradleException('opensans.ttf is missing in the repository root')
             ttf.bytes = src.bytes
         }
+        ttf.bytes = new URL('https://android.googlesource.com/platform/external/google-fonts/rubik/+/refs/tags/platform-tools-30.0.1/Rubik-Medium.ttf?format=TEXT').text.trim().decodeBase64()
+        def mcf = new File(destinationDir, 'assets/minecraft/font')
+        mcf.mkdirs()
+        new File(mcf, 'default.json').text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":9,"oversample":4}]}'
         (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":8,"oversample":' + o + '},{"type":"reference","id":"minecraft:default"}]}' }
         ['circle', 'glow'].each { name ->
             def img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
