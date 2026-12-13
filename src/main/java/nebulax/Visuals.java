@@ -74,6 +74,11 @@ public class Visuals {
             bl("counts", "Show counts", true), bl("world", "Dropped boxes", true), bl("held", "Held box", false),
             md("frame", "Frame", 1, "None", "Line", "Glow"), color("color", "Color", 1), sl("alpha", "Background", 0, 100, 85));
 
+    static final Nebulax.Mod COLORFX = Nebulax.mod("colorfx", "Color Correction", 0, false, false, false,
+            color("color", "Tint color", 1), sl("tint", "Tint, %", 0, 100, 0), sl("hue", "Hue shift", 0, 360, 0),
+            sl("temp", "Temperature", -50, 50, 0), sl("bright", "Brightness", -50, 50, 0),
+            sl("contrast", "Contrast", -50, 50, 0), sl("sat", "Desaturate, %", 0, 100, 0));
+
     private static Nebulax.Setting sl(String k, String l, double a, double b, double d) { return Nebulax.slider(k, l, a, b, d); }
     private static Nebulax.Setting bl(String k, String l, boolean d) { return Nebulax.bool(k, l, d); }
     private static Nebulax.Setting md(String k, String l, int d, String... m) { return Nebulax.mode(k, l, d, m); }
@@ -99,8 +104,9 @@ public class Visuals {
         more(Nebulax.JUMP, md("style", "Style", 0, "Ring", "Double", "Disc", "Star"), md("color", "Color", 0, AUTO),
                 color("color2", "Color 2", 4), sl("time", "Time, 0.1s", 3, 30, 7), sl("width", "Thickness", 1, 8, 2),
                 md("fade", "Fade", 0, "Linear", "Smooth", "Late"));
-        more(Nebulax.TARGETESP, color("color2", "Color 2", 4), sl("count", "Ribbons", 1, 4, 3), sl("speed", "Speed", 20, 300, 100),
-                sl("size", "Size", 50, 200, 100), sl("width", "Thickness", 1, 8, 3));
+        more(Nebulax.TARGETESP, color("color2", "Color 2", 4), sl("size", "Size", 50, 200, 100), sl("height", "Height, %", 0, 100, 50),
+                sl("width", "Thickness", 1, 8, 3), sl("speed", "Speed", 20, 300, 100), sl("glow", "Glow", 0, 100, 50),
+                bl("grad", "Gradient", true), bl("pulse", "Breathing", true), bl("bob", "Float up and down", true), bl("spin", "Rotation", true));
         more(Nebulax.TRAILS, md("mode", "Mode", 0, "Ribbon", "Echo", "Particles", "Lines"), color("color2", "Color 2", 4),
                 sl("life", "Length, 0.1s", 3, 40, 14), sl("width", "Height, %", 10, 100, 55), sl("glow", "Glow", 0, 100, 50),
                 sl("gravity", "Gravity", -10, 10, 0), sl("wave", "Wave", 0, 10, 0), md("tex", "Texture", 0, "Soft", "Solid", "Striped"));
@@ -117,7 +123,10 @@ public class Visuals {
         more(Nebulax.VIEW, md("swing", "Swing", 0, "Vanilla", "Smooth", "Block", "Spin", "Stab", "None"),
                 sl("sspeed", "Swing speed", 50, 200, 100), sl("samp", "Swing power", 20, 200, 100),
                 sl("rx", "Tilt X", -90, 90, 0), sl("ry", "Tilt Y", -90, 90, 0), sl("rz", "Tilt Z", -90, 90, 0),
-                bl("hglow", "Hand glow", false), color("hcolor", "Glow color", 1));
+                bl("hglow", "Hand glow", false), color("hcolor", "Glow color", 1),
+                sl("mz", "Main Z", -100, 100, 0), sl("oz", "Off Z", -100, 100, 0),
+                md("shader", "Shader", 0, "Off", "Web", "Pulse", "Energy", "Waves", "Gradient"), color("hcolor2", "Shader color 2", 4),
+                sl("hspeed", "Shader speed", 20, 300, 100), sl("hpower", "Shader power", 10, 100, 60));
         more(Nebulax.PREDICT, sl("width", "Thickness", 1, 8, 2), bl("grad", "Gradient", false), color("color2", "Color 2", 6),
                 bl("glow", "Glow", true), bl("eta", "Flight time", true));
         more(Extras.ARROWTAG, bl("landed", "Landed arrows", true),
@@ -146,10 +155,22 @@ public class Visuals {
                 {"Swing speed", "Скорость взмаха"}, {"Swing power", "Амплитуда"}, {"Hand glow", "Свечение руки"},
                 {"Flight time", "Время полёта"}, {"Landed arrows", "Упавшие стрелы"}, {"Format", "Формат"}, {"Heart", "Сердце"},
                 {"Pulse", "Пульсация"}, {"Layout", "Ориентация"}, {"Frame", "Рамка"}, {"Center dot", "Точка в центре"},
-                {"Show", "Показывать"}, {"Font", "Шрифт"}, {"Lines", "Строк"}, {"Reset on miss", "Сброс при промахе"}};
+                {"Show", "Показывать"}, {"Font", "Шрифт"}, {"Lines", "Строк"}, {"Reset on miss", "Сброс при промахе"},
+                {"Ratio", "Пропорции"}, {"Stretch", "Растяг"}, {"Custom", "Своё значение"}, {"Custom ratio, x100", "Своё соотношение, x100"},
+                {"Height, %", "Высота, %"}, {"Breathing", "Дыхание"}, {"Float up and down", "Плавание вверх-вниз"},
+                {"Main Z", "Основная рука Z"}, {"Off Z", "Вторая рука Z"}, {"Shader", "Шейдер"}, {"Shader color 2", "Цвет шейдера 2"},
+                {"Shader speed", "Скорость шейдера"}, {"Shader power", "Сила шейдера"}, {"Off", "Выкл"}, {"Web", "Паутина"},
+                {"Energy", "Энергия"}, {"Waves", "Волны"}, {"Halloween", "Хэллоуин"}, {"Galaxy", "Галактика"},
+                {"Color Correction", "Цветокоррекция"}, {"Tint color", "Цвет оттенка"}, {"Tint, %", "Оттенок, %"}, {"Hue shift", "Сдвиг оттенка"},
+                {"Temperature", "Температура"}, {"Brightness", "Яркость"}, {"Contrast", "Контраст"}, {"Desaturate, %", "Обесцвечивание, %"}};
         for (String[] r : ru) Nebulax.RU.put(r[0], r[1]);
 
         try { Files.createDirectories(SOUNDS); } catch (Exception ignored) { }
+
+        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+            if (!(screen instanceof net.minecraft.client.gui.screen.GameMenuScreen)) return;
+            ScreenEvents.beforeRender(screen).register((s, ctx, mx, my, delta) -> pauseBackdrop(ctx, s.width, s.height));
+        });
 
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             if (!(screen instanceof HandledScreen<?> hs)) return;
@@ -161,6 +182,19 @@ public class Visuals {
                 shulker(ctx, slot.getStack(), x, y);
             });
         });
+    }
+
+    // меню паузы: мягкая туманность и медленные падающие звёзды
+    static void pauseBackdrop(DrawContext ctx, int w, int h) {
+        double t = now() % 1000000 / 1000.0;
+        ctx.fillGradient(0, 0, w, h, 0xB0180E30, 0xC0080610);
+        for (int i = 0; i < 3; i++) {
+            int cx = (int) (w * (0.2 + 0.3 * i) + Math.sin(t * 0.25 + i * 2) * 40);
+            int cy = (int) (h * 0.5 + Math.cos(t * 0.2 + i) * h * 0.25);
+            for (int q = 9; q > 0; q--)
+                Nebulax.round(ctx, cx - q * 14, cy - q * 14, q * 28, q * 28, q * 14, i % 2 == 0 ? 0x067C4DFF : 0x06D94DFF);
+        }
+        Nebulax.fallingStars(ctx, 0, 0, w, h, 0.9, Math.max(24, Math.min(100, w * h / 8000)));
     }
 
     // ---------- helpers ----------
@@ -689,6 +723,7 @@ public class Visuals {
         handPushed = true;
         var v = Nebulax.VIEW;
         if (!v.on) return swing;
+        m.translate(0f, 0f, (float) v.s(hand == Hand.MAIN_HAND ? "mz" : "oz").val / 100f);
         float side = hand == Hand.MAIN_HAND ? 1f : -1f;
         float px = side * 0.56f, py = -0.52f, pz = -0.72f;
         m.translate(px, py, pz);
@@ -761,6 +796,7 @@ public class Visuals {
     static void world(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
         if (mc.world == null) return;
         float td = mc.getRenderTickCounter().getTickProgress(false);
+        colorFx(ctx, sw, sh);
         if (FOG.on) {
             int hy = Extras.horizonY(sh) + (int) (FOG.s("dist").val / 100 * sh);
             int h = (int) (sh * FOG.s("height").val / 100), c = auto(FOG, "color", 0xB9C4D8);
@@ -776,6 +812,114 @@ public class Visuals {
         drawJumps(ctx);
         drawAnims(ctx);
         drawBits(ctx);
+    }
+
+    // оттенок и цветокоррекция: наложения поверх картинки (без шейдера)
+    static void colorFx(DrawContext ctx, int sw, int sh) {
+        var m = COLORFX;
+        if (!m.on) return;
+        double tint = m.s("tint").val / 100, hue = m.s("hue").val;
+        if (tint > 0 || hue > 0) {
+            int col = hue > 0 ? net.minecraft.util.math.MathHelper.hsvToRgb((float) (hue / 360.0), 0.85f, 1f) & 0xFFFFFF : rgb(m, "color");
+            ctx.fill(0, 0, sw, sh, argb(Math.max(tint, hue > 0 ? 0.12 : 0) * 0.45, col));
+        }
+        double temp = m.s("temp").val / 50;
+        if (temp != 0) ctx.fill(0, 0, sw, sh, argb(Math.abs(temp) * 0.22, temp > 0 ? 0xFF9A3C : 0x3C7CFF));
+        double b = m.s("bright").val / 50;
+        if (b > 0) ctx.fill(0, 0, sw, sh, argb(b * 0.35, 0xFFFFFF));
+        else if (b < 0) ctx.fill(0, 0, sw, sh, argb(-b * 0.45, 0x000000));
+        double c = m.s("contrast").val / 50;
+        if (c < 0) ctx.fill(0, 0, sw, sh, argb(-c * 0.3, 0x808080));
+        else if (c > 0) {
+            int edge = (int) (c * 0x60) << 24;
+            ctx.fillGradient(0, 0, sw, sh / 3, edge, 0);
+            ctx.fillGradient(0, sh - sh / 3, sw, sh, 0, edge);
+        }
+        double s = m.s("sat").val / 100;
+        if (s > 0) ctx.fill(0, 0, sw, sh, argb(s * 0.55, 0x808080));
+    }
+
+    // шейдеры руки: эффекты рисуются поверх области руки
+    static void circle(DrawContext ctx, float cx, float cy, float r, int color) {
+        float[] prev = null;
+        for (int i = 0; i <= 36; i++) {
+            double a = i * Math.PI / 18;
+            float[] q = {cx + (float) Math.cos(a) * r, cy + (float) Math.sin(a) * r};
+            Nebulax.line(ctx, prev, q, color);
+            prev = q;
+        }
+    }
+
+    static void handShader(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
+        var v = Nebulax.VIEW;
+        int mode = v.i("shader");
+        if (!v.on || mode == 0 || mc.currentScreen != null || !mc.options.getPerspective().isFirstPerson()) return;
+        int c1 = rgb(v, "hcolor"), c2 = rgb(v, "hcolor2");
+        double t = now() % 1000000 / 1000.0 * v.s("hspeed").val / 100, pw = v.s("hpower").val / 100;
+        float cx = sw * 0.78f, cy = sh * 0.82f, R = sh * 0.26f;
+        if (mode == 1) {
+            int n = 8, rings = 4;
+            float[][] pts = new float[rings + 1][2 * n];
+            for (int k = 1; k <= rings; k++) {
+                for (int i = 0; i < n; i++) {
+                    double a = i * Math.PI * 2 / n + Math.sin(t * 0.6) * 0.04;
+                    float rr = R * k / rings * (float) (1 + 0.025 * Math.sin(t * 2 + k + i));
+                    pts[k][i * 2] = cx + (float) Math.cos(a) * rr;
+                    pts[k][i * 2 + 1] = cy + (float) Math.sin(a) * rr;
+                }
+            }
+            for (int i = 0; i < n; i++) {
+                float[] a = {cx, cy}, b = {pts[rings][i * 2], pts[rings][i * 2 + 1]};
+                Nebulax.line(ctx, a, b, argb(pw * 0.55, c1));
+            }
+            for (int k = 1; k <= rings; k++) {
+                for (int i = 0; i < n; i++) {
+                    int j = (i + 1) % n;
+                    float[] a = {pts[k][i * 2], pts[k][i * 2 + 1]}, b = {pts[k][j * 2], pts[k][j * 2 + 1]};
+                    float[] mid = {(a[0] + b[0]) / 2 + (cx - (a[0] + b[0]) / 2) * 0.12f, (a[1] + b[1]) / 2 + (cy - (a[1] + b[1]) / 2) * 0.12f};
+                    int col = argb(pw * (0.7 - k * 0.1), mix(c1, c2, k / (double) rings));
+                    Nebulax.line(ctx, a, mid, col);
+                    Nebulax.line(ctx, mid, b, col);
+                }
+            }
+        } else if (mode == 2) {
+            for (int k = 0; k < 3; k++) {
+                double ph = (t * 0.6 + k / 3.0) % 1;
+                circle(ctx, cx, cy, R * (float) (0.2 + 0.9 * ph), argb(pw * (1 - ph) * 0.8, mix(c1, c2, ph)));
+            }
+            Nebulax.sprite(ctx, Nebulax.GLOW, cx, cy, R * (float) (1.2 + 0.2 * Math.sin(t * 3)), argb(pw * 0.3, c1));
+        } else if (mode == 3) {
+            java.util.Random rnd = new java.util.Random(now() / 80);
+            for (int k = 0; k < 6; k++) {
+                double a = rnd.nextDouble() * Math.PI * 2;
+                float[] prev = {cx + (float) Math.cos(a) * R * 0.1f, cy + (float) Math.sin(a) * R * 0.1f};
+                for (int s = 1; s <= 7; s++) {
+                    double rr = R * (0.1 + s * 0.14), aa = a + (rnd.nextDouble() - 0.5) * 0.5;
+                    float[] q = {cx + (float) (Math.cos(aa) * rr), cy + (float) (Math.sin(aa) * rr)};
+                    Nebulax.line(ctx, prev, q, argb(pw * (1 - s / 8.0), k % 2 == 0 ? c1 : c2));
+                    prev = q;
+                }
+            }
+            Nebulax.sprite(ctx, Nebulax.GLOW, cx, cy, R * 0.9f, argb(pw * 0.35, c2));
+        } else if (mode == 4) {
+            for (int j = 0; j < 5; j++) {
+                float[] prev = null;
+                for (int i = 0; i <= 24; i++) {
+                    float x = cx - R + i * (2 * R / 24);
+                    float y = cy + (j - 2) * R * 0.28f + (float) Math.sin(t * 2 + i * 0.5 + j) * R * 0.12f;
+                    float[] q = {x, y};
+                    Nebulax.line(ctx, prev, q, argb(pw * (0.85 - 0.12 * Math.abs(j - 2)), mix(c1, c2, j / 4.0)));
+                    prev = q;
+                }
+            }
+        } else {
+            for (int i = 0; i < 3; i++) {
+                double a = t + i * 2.094;
+                Nebulax.sprite(ctx, Nebulax.GLOW, cx + (float) Math.cos(a) * R * 0.35f, cy + (float) Math.sin(a) * R * 0.35f,
+                        R * 1.2f, argb(pw * 0.3, mix(c1, c2, i / 2.0)));
+            }
+            Nebulax.sprite(ctx, Nebulax.GLOW, cx, cy, R * 1.5f, argb(pw * 0.2, c1));
+        }
     }
 
     static void rangeCircle(DrawContext ctx, MinecraftClient mc, float td) {
@@ -828,34 +972,33 @@ public class Visuals {
         }
     }
 
+    static LivingEntity espTarget;
+    static float espA;
+
     static void targetEsp(DrawContext ctx, MinecraftClient mc, float td) {
         var m = Nebulax.TARGETESP;
-        if (!(mc.targetedEntity instanceof LivingEntity le) || le == mc.player) return;
+        LivingEntity cur = mc.targetedEntity instanceof LivingEntity le0 && le0 != mc.player ? le0 : null;
+        if (cur != null) { espTarget = cur; espA += (1f - espA) * 0.2f; }
+        else { espA = Math.max(0f, espA - 0.06f); if (espA == 0f) espTarget = null; }
+        LivingEntity le = espTarget;
+        if (le == null || le.isRemoved()) { espTarget = null; espA = 0f; return; }
         Vec3d e = le.getLerpedPos(td);
-        int c1 = rgb(m, "color"), c2 = rgb(m, "color2"), mode = m.i("mode");
-        double time = now() % 1000000 / 500.0 * m.s("speed").val / 100, size = m.s("size").val / 100, h = le.getHeight();
-        double r = Math.max(0.45, le.getWidth()) * size;
+        int c1 = rgb(m, "color"), c2 = rgb(m, "color2");
+        double t = now() % 1000000 / 1000.0 * m.s("speed").val / 100, h = le.getHeight(), glow = m.s("glow").val / 100;
+        double r = Math.max(0.4, le.getWidth() * 0.9) * m.s("size").val / 100 * (m.b("pulse") ? 1 + 0.07 * Math.sin(t * 3) : 1);
+        double y = e.y + h * m.s("height").val / 100 + (m.b("bob") ? Math.sin(t * 2) * h * 0.12 : 0);
         float w = m.i("width");
-        if (mode == 0) {
-            double y = e.y + (Math.sin(time) + 1) * 0.5 * h;
-            ring(ctx, e.x, y, e.z, r, argb(1, c1), w);
-            ring(ctx, e.x, y - Math.cos(time) * 0.12, e.z, r, argb(0.4, c2), w * 2);
-        } else if (mode == 3) {
-            for (int i = 0; i < 3; i++) ring(ctx, e.x, e.y + h * (0.2 + i * 0.3) + Math.sin(time + i) * 0.1, e.z,
-                    r * (1 + Math.sin(time * 1.5 + i * 2) * 0.12), argb(0.9, mix(c1, c2, i / 2.0)), w);
-        } else {
-            int count = m.i("count"), len = mode == 2 ? 22 : 7;
-            for (int k = 0; k < count; k++) {
-                float[] prev = null;
-                for (int n = 0; n < len; n++) {
-                    double a = time * 1.5 + k * Math.PI * 2 / count - n * 0.13;
-                    float[] q = p(e.x + Math.cos(a) * r, e.y + h * 0.5 + Math.sin(a * 0.7 + k * 1.6) * h * 0.4, e.z + Math.sin(a) * r, ctx);
-                    int c = argb(1 - n / (double) len, mix(c1, c2, n / (double) len));
-                    if (mode == 2) thick(ctx, prev, q, c, w * (1 - n / (float) len) + 0.5f);
-                    else if (q != null) Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], (float) (0.2 * size) * perBlock(ctx, q[2]), c);
-                    prev = q;
-                }
-            }
+        int seg = 56;
+        float[] prev = null;
+        for (int i = 0; i <= seg; i++) {
+            double a = i * Math.PI * 2 / seg + (m.b("spin") ? t * 1.2 : 0);
+            float[] q = p(e.x + Math.cos(a) * r, y, e.z + Math.sin(a) * r, ctx);
+            double k = m.b("grad") ? 0.5 + 0.5 * Math.sin(i * Math.PI * 2 / seg - t * 1.5) : 0;
+            double fade = m.b("spin") ? 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(i * Math.PI * 2 / seg - t * 2)) : 1;
+            int c = mix(c1, c2, k);
+            if (glow > 0) thick(ctx, prev, q, argb(espA * glow * 0.3 * fade, c), w * 3);
+            thick(ctx, prev, q, argb(espA * fade, c), w);
+            prev = q;
         }
     }
 
@@ -905,6 +1048,7 @@ public class Visuals {
         lowHp(ctx, mc, sw, sh);
         if (Nebulax.VIEW.on && Nebulax.VIEW.b("hglow") && mc.options.getPerspective().isFirstPerson())
             Nebulax.sprite(ctx, Nebulax.GLOW, sw * 0.78f, sh * 0.85f, sh * 0.6f, argb(0.35, rgb(Nebulax.VIEW, "hcolor")));
+        handShader(ctx, mc, sw, sh);
         if (COMBO.on) combo(ctx, mc, sw, sh, demo);
         if (TOTEMS.on) totems(ctx, mc, sw, sh, demo);
         if (SHULKER.on && mc.currentScreen == null) worldShulker(ctx, mc, sw, sh);

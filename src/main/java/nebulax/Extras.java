@@ -59,7 +59,7 @@ public class Extras {
             Nebulax.mode("type", "Type", 0, "Crown", "Horns", "Cat Ears"),
             Nebulax.mode("color", "Color", 5, Nebulax.COLORN));
     static final Nebulax.Mod WEATHER = Nebulax.mod("weather", "Custom Weather", 0, false, false, false,
-            Nebulax.mode("type", "Weather", 0, "Snow", "Blizzard", "Rain", "Puddles", "Thunder", "Screen Stars", "Spring", "Summer", "Autumn"),
+            Nebulax.mode("type", "Weather", 0, "Snow", "Blizzard", "Rain", "Puddles", "Thunder", "Screen Stars", "Spring", "Summer", "Autumn", "Halloween"),
             Nebulax.slider("amount", "Intensity", 1, 10, 4),
             Nebulax.slider("wind", "Wind", 0, 100, 30),
             Nebulax.slider("haze", "Haze", 0, 100, 30),
@@ -68,7 +68,7 @@ public class Extras {
             Nebulax.slider("speed", "Speed", 20, 300, 100),
             Nebulax.slider("size", "Size", 50, 300, 100));
     static final Nebulax.Mod ATMOS = Nebulax.mod("atmos", "Atmosphere", 0, false, false, false,
-            Nebulax.mode("preset", "Preset", 0, "Dusk", "Sunset", "Night", "Overcast", "Dawn", "Toxic"),
+            Nebulax.mode("preset", "Preset", 0, "Dusk", "Sunset", "Night", "Overcast", "Dawn", "Toxic", "Galaxy", "Halloween"),
             Nebulax.slider("power", "Intensity", 10, 100, 50),
             Nebulax.bool("stars", "Stars", true));
     static final Nebulax.Mod ARROWTAG = Nebulax.mod("arrowtag", "Arrow Nametag", 0, false, false, false,
@@ -319,8 +319,8 @@ public class Extras {
     static float flash = 0f;
     static int flashWait = 120;
 
-    static final int[] SKY_TOP = {0xB0201848, 0x90402060, 0xC0050818, 0x90606670, 0x80305080, 0x80103010};
-    static final int[] SKY_HOR = {0x70C0508A, 0xA0FF7A30, 0x80102048, 0x90909AA2, 0x80FFB070, 0x8070D040};
+    static final int[] SKY_TOP = {0xB0201848, 0x90402060, 0xC0050818, 0x90606670, 0x80305080, 0x80103010, 0xC0140A3A, 0xB0200A28};
+    static final int[] SKY_HOR = {0x70C0508A, 0xA0FF7A30, 0x80102048, 0x90909AA2, 0x80FFB070, 0x8070D040, 0x906A34B8, 0xA0FF6A10};
     static final double[][] STARS = new double[70][3];
     static {
         java.util.Random rnd = new java.util.Random(7);
@@ -356,7 +356,7 @@ public class Extras {
         int p = ATMOS.i("preset");
         double power = ATMOS.i("power") / 60.0;
         skyTint(ctx, sw, sh, SKY_TOP[p], SKY_HOR[p], power);
-        if (!ATMOS.b("stars") || (p != 0 && p != 2 && p != 5)) return;
+        if (!ATMOS.b("stars") || (p != 0 && p != 2 && p != 5 && p != 6)) return;
         int hy = horizonY(sh);
         double time = (Nebulax.tickCount + td) / 14.0;
         for (int i = 0; i < STARS.length; i++) {
