@@ -39,7 +39,7 @@ processResources {
             if (!src.exists()) throw new GradleException('opensans.ttf is missing in the repository root')
             ttf.bytes = src.bytes
         }
-        [75, 100, 150, 200, 225, 300, 375, 400, 450, 500, 600].each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":7.5,"oversample":' + (o / 100) + '},{"type":"reference","id":"minecraft:default"}]}' }
+        (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":8,"oversample":' + o + '},{"type":"reference","id":"minecraft:default"}]}' }
         ['circle', 'glow'].each { name ->
             def img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             for (int x = 0; x < 64; x++) for (int y = 0; y < 64; y++) {
