@@ -156,7 +156,7 @@ public class Nebulax implements ClientModInitializer {
     static final Mod TRACERS = mod("tracers", "Tracers", 0, false, false, false,
             slider("range", "Range", 10, 128, 64), mode("from", "From", 0, "Center", "Bottom"),
             mode("color", "Color", 1, COLORN));
-    static final Mod WATERMARK = mod("watermark", "Watermark", 1, true, true, true);
+    static final Mod WATERMARK = mod("watermark", "Watermark", 1, true, true, true, bool("mirror", "Mirror", false));
     static final Mod INVENTORY = mod("inventory", "Inventory", 1, true, true, false);
     static final Mod ARMOR = mod("armor", "Armor", 1, true, true, false, bool("pct", "Percent", true));
     static final Mod KEYS = mod("keys", "Keystrokes", 1, true, true, false);
@@ -868,9 +868,9 @@ public class Nebulax implements ClientModInitializer {
         long now = System.currentTimeMillis();
         if (now - m.seen > 200) m.born = now;
         m.seen = now;
-        float t = Math.min(1f, (now - m.born) / 220f), e = 1f - (1f - t) * (1f - t) * (1f - t);
-        ctx.getMatrices().translate(px + sw * (1f - e) * 0.05f, py + sh * (1f - e) * 0.05f);
-        sc *= 0.9f + 0.1f * e;
+        float t = Math.min(1f, (now - m.born) / 450f), e = 1f - (1f - t) * (1f - t) * (1f - t);
+        ctx.getMatrices().translate(px + sw * (1f - e) * 0.2f, py + sh * (1f - e) * 0.2f);
+        sc *= 0.6f + 0.4f * e;
         ctx.getMatrices().scale(sc, sc);
         if (m != POTIONS && m != COOLDOWNS && m != KEYBINDS && m != WATERMARK && m != TARGET && m != KEYS) {
             Text title = t(m.name);
@@ -925,13 +925,21 @@ public class Nebulax implements ClientModInitializer {
         String brand = "nebulax.pro", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
         var tr = mc.textRenderer;
         int bwid = tr.getWidth(t(brand)), msW = tr.getWidth(t(ms)), fpsW = tr.getWidth(t(fps));
-        int w = 20 + bwid + 8 + msW + 8 + fpsW + 7;
-        begin(ctx, WATERMARK, (sw - w) / 2, 4, w, 18);
-        round(ctx, 0, 0, w, 18, 7, bg(WATERMARK));
-        logo(ctx, 11, 4);
-        ctx.drawText(tr, t(brand), 20, 5, WHITE, false);
-        ctx.drawText(tr, t(ms), 28 + bwid, 5, 0xFFA5A3B4, false);
-        ctx.drawText(tr, t(fps), 36 + bwid + msW, 5, 0xFFA5A3B4, false);
+        int w = bwid + msW + fpsW + 54;
+        boolean mir = WATERMARK.b("mirror");
+        begin(ctx, WATERMARK, (sw - w) / 2, 4, w, 20);
+        round(ctx, 0, 0, w, 20, 10, bg(WATERMARK));
+        ctx.fill(10, 1, w - 10, 2, 0x20FFFFFF);
+        int glint = (int) (System.currentTimeMillis() / 14 % (w + 60)) - 30;
+        ctx.fill(10, 18, w - 10, 19, 0x50A080FF);
+        ctx.fill(Math.max(10, glint), 18, Math.max(10, Math.min(w - 10, glint + 24)), 19, 0xFFD9C8FF);
+        int icon = mir ? w - 11 : 11;
+        round(ctx, icon - 9, 1, 18, 18, 9, 0x30A080FF);
+        logo(ctx, icon, 5);
+        int bx = mir ? w - 25 - bwid : 25, mx = mir ? 16 + fpsW : 35 + bwid, fx = mir ? 8 : 45 + bwid + msW;
+        ctx.drawText(tr, t(brand), bx, 6, WHITE, false);
+        ctx.drawText(tr, t(ms), mx, 6, 0xFFA5A3B4, false);
+        ctx.drawText(tr, t(fps), fx, 6, 0xFFA5A3B4, false);
         ctx.getMatrices().popMatrix();
     }
 
@@ -1164,7 +1172,7 @@ public class Nebulax implements ClientModInitializer {
 
     static void anims() {
         ScreenEvents.AFTER_INIT.register((mc, screen, sw, sh) -> {
-            if (!(screen instanceof Editor || screen instanceof net.minecraft.client.gui.screen.GameMenuScreen
+            if (!(screen instanceof Editor || screen instanceof Accounts || screen instanceof net.minecraft.client.gui.screen.GameMenuScreen
                     || screen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?>)) return;
             long born = System.currentTimeMillis();
             ScreenEvents.beforeRender(screen).register((s, ctx, mx, my, delta) -> {
@@ -1242,13 +1250,113 @@ public class Nebulax implements ClientModInitializer {
         return 1f - (1f - q) * (1f - q) * (1f - q);
     }
 
+    static int sw(Screen s) { return s.width; }
+
+    static final Mod BACKDROP = mod("backdrop", "Menu Background", 0, false, false, true,
+            mode("style", "Style", 0, "Nebula", "Aurora", "Waves"));
+
+    static void backdrop(DrawContext ctx, int w, int h) {
+        int style = BACKDROP.i("style");
+        double s = System.currentTimeMillis() % 1000000L / 1000.0;
+        ctx.fillGradient(0, 0, w, h, 0xF2180E30, 0xF2080610);
+        if (!BACKDROP.on) return;
+        if (style == 0) {
+            for (int i = 0; i < 4; i++) {
+                int cx = (int) (w * (0.15 + 0.23 * i) + Math.sin(s * 0.4 + i * 2) * 50), cy = (int) (h * 0.5 + Math.cos(s * 0.3 + i) * h * 0.3);
+                for (int q = 5; q > 0; q--) round(ctx, cx - q * 18, cy - q * 18, q * 36, q * 36, q * 18, i % 2 == 0 ? 0x0C7C4DFF : 0x0CD94DFF);
+            }
+        } else {
+            for (int x = 0; x < w; x += 4) {
+                int y = (int) (h * (style == 1 ? 0.25 : 0.72) + Math.sin(x * 0.012 + s) * 28 + Math.sin(x * 0.031 - s * 1.7) * 12);
+                ctx.fillGradient(x, y, x + 4, style == 1 ? y + h / 3 : h, style == 1 ? 0x5540E0C0 : 0x607C4DFF, 0x007C4DFF);
+                if (style == 1) ctx.fillGradient(x, y + 40, x + 4, y + h / 3 + 40, 0x45A050FF, 0x00A050FF);
+            }
+        }
+    }
+
+    static final java.nio.file.Path ACC = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("nebulax_accounts.txt");
+
+    static void useNick(String nick) {
+        var session = MinecraftClient.getInstance().getSession();
+        String old = session.getUsername();
+        try {
+            for (var f : session.getClass().getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                f.setAccessible(true);
+                if (f.getType() == String.class && old.equals(f.get(session))) f.set(session, nick);
+                else if (f.getType() == java.util.UUID.class) f.set(session, java.util.UUID.nameUUIDFromBytes(
+                        ("OfflinePlayer:" + nick).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    static class Accounts extends Screen {
+        private final Screen parent;
+        private net.minecraft.client.gui.widget.TextFieldWidget field;
+
+        Accounts(Screen parent) { super(Text.literal("Accounts")); this.parent = parent; }
+
+        private List<String> read() {
+            try { return new ArrayList<>(java.nio.file.Files.readAllLines(ACC)); }
+            catch (Exception e) { return new ArrayList<>(); }
+        }
+
+        private void write(List<String> list) {
+            try { java.nio.file.Files.write(ACC, list); } catch (Exception ignored) { }
+        }
+
+        private void button(String label, int x, int y, int w, Runnable run) {
+            addDrawableChild(net.minecraft.client.gui.widget.ButtonWidget.builder(Text.literal(label), b -> run.run())
+                    .dimensions(x, y, w, 20).build());
+        }
+
+        @Override
+        protected void init() {
+            int x = width / 2 - 100;
+            field = addDrawableChild(new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer, x, 44, 134, 20, Text.literal("Nick")));
+            field.setMaxLength(16);
+            button("Добавить", x + 140, 44, 60, () -> {
+                String nick = field.getText().trim();
+                if (!nick.matches("[A-Za-z0-9_]{3,16}")) return;
+                List<String> list = read();
+                if (!list.contains(nick)) { list.add(nick); write(list); }
+                useNick(nick);
+                clearAndInit();
+            });
+            List<String> list = read();
+            for (int i = 0; i < Math.min(6, list.size()); i++) {
+                String nick = list.get(i);
+                button(nick, x, 72 + i * 24, 164, () -> useNick(nick));
+                button("×", x + 168, 72 + i * 24, 32, () -> { List<String> l = read(); l.remove(nick); write(l); clearAndInit(); });
+            }
+            button("Назад", x, height - 30, 200, () -> client.setScreen(parent));
+        }
+
+        @Override
+        public void renderBackground(DrawContext ctx, int mx, int my, float delta) { backdrop(ctx, width, height); }
+
+        @Override
+        public void render(DrawContext ctx, int mx, int my, float delta) {
+            super.render(ctx, mx, my, delta);
+            Text now = Text.literal("Сейчас: " + client.getSession().getUsername());
+            ctx.drawText(textRenderer, now, (width - textRenderer.getWidth(now)) / 2, 24, WHITE, false);
+        }
+
+        @Override
+        public void close() { client.setScreen(parent); }
+    }
+
     static void screens() {
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             boolean load = screen instanceof net.minecraft.client.gui.screen.multiplayer.ConnectScreen
                     || screen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> chatScroll(s, mx, my, ver));
+            if (screen instanceof NebulaTitle) net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(
+                    net.minecraft.client.gui.widget.ButtonWidget.builder(Text.literal("Аккаунты"), x -> mc.setScreen(new Accounts(screen)))
+                            .dimensions(sw(screen) - 106, 6, 100, 20).build());
             boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
-            if (!load && !esc && !(screen instanceof NebulaTitle) && !(screen instanceof Editor)) return;
+            if (!load && !esc && !(screen instanceof NebulaTitle) && !(screen instanceof Accounts)) return;
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (load) ctx.fill(0, 0, s.width, s.height, 0xFF1B0F33);
                 stars(ctx, s.width, s.height);
@@ -1266,7 +1374,7 @@ public class Nebulax implements ClientModInitializer {
                 for (var b : net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(s)) {
                     if (!b.visible) continue;
                     if (load) b.render(ctx, mx, my, delta);
-                    else if (esc && b instanceof net.minecraft.client.gui.widget.ButtonWidget && b.getWidth() > 30) {
+                    else if (!load && b instanceof net.minecraft.client.gui.widget.ButtonWidget && b.getWidth() > 30) {
                         round(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, b.isHovered() ? 0xFF2D2347 : 0xFF17161C);
                         Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
                         ctx.drawText(mc.textRenderer, label, b.getX() + (b.getWidth() - mc.textRenderer.getWidth(label)) / 2, b.getY() + (b.getHeight() - 8) / 2, WHITE, false);
@@ -1849,6 +1957,8 @@ public class Nebulax implements ClientModInitializer {
         @Override
         public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
             draw(ctx);
+            ctx.fill(0, 0, width, height, 0x60120A24);
+            stars(ctx, width, height);
             float k = k();
             var mt = ctx.getMatrices();
             mt.pushMatrix();
@@ -2176,7 +2286,7 @@ public class Nebulax implements ClientModInitializer {
         @Override
         public void render(DrawContext ctx, int mx, int my, float delta) {
             super.render(ctx, mx, my, delta);
-            ctx.fill(0, 0, width, height, 0xCC0B0A12);
+            backdrop(ctx, width, height);
             var m = ctx.getMatrices();
             m.pushMatrix();
             m.scale(s(), s());
