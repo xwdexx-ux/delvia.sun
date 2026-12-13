@@ -39,7 +39,7 @@ processResources {
             if (!src.exists()) throw new GradleException('opensans.ttf is missing in the repository root')
             ttf.bytes = src.bytes
         }
-        new File(font, 'ui.json').text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":7.5,"oversample":4},{"type":"reference","id":"minecraft:default"}]}'
+        (1..6).each { g -> new File(font, "ui${g}.json").text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":8,"oversample":' + g + '},{"type":"reference","id":"minecraft:default"}]}' }
         ['circle', 'glow'].each { name ->
             def img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             for (int x = 0; x < 64; x++) for (int y = 0; y < 64; y++) {
@@ -55,13 +55,15 @@ processResources {
         g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
         g2.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE)
         g2.setColor(java.awt.Color.WHITE)
-        g2.setStroke(new java.awt.BasicStroke(6f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
-        def path = new java.awt.geom.Path2D.Float()
-        path.moveTo(10f, 56f)
-        path.lineTo(32f, 8f)
-        path.lineTo(54f, 56f)
-        g2.draw(path)
-        g2.draw(new java.awt.geom.Line2D.Float(20f, 40f, 44f, 40f))
+        g2.translate(32d, 32d); g2.scale(0.079d, 0.079d); g2.translate(-610d, -593d)
+        [[505, 540, 499, 207, 516, 867], [710, 660, 705, 365, 712, 980]].each { c ->
+            def p = new java.awt.geom.Path2D.Double()
+            p.moveTo(c[2], c[3]); p.quadTo(c[0], c[1], c[0] + 115, c[1]); p.quadTo(c[0], c[1], c[4], c[5])
+            p.quadTo(c[0], c[1], c[0] - 115, c[1]); p.quadTo(c[0], c[1], c[2], c[3]); p.closePath()
+            g2.fill(p); g2.setStroke(new java.awt.BasicStroke(18f)); g2.draw(p)
+        }
+        g2.setStroke(new java.awt.BasicStroke(26f))
+        g2.draw(new java.awt.geom.Ellipse2D.Double(295, 540, 630, 130))
         g2.dispose()
         javax.imageio.ImageIO.write(logoImg, 'png', new File(gui, 'logo.png'))
         new File(gui, 'logo.png.mcmeta').text = '{"texture":{"blur":true,"clamp":true}}'
