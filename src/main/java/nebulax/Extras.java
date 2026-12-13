@@ -448,15 +448,15 @@ public class Extras {
             if (a == null) continue;
             if (type < 2) {
                 float size = Math.min(9f, 12f / a[2] + 1.5f);
-                Nebulax.sprite(ctx, Nebulax.GLOW, a[0], a[1], size, 0xC0FFFFFF);
+                Nebulax.sprite(ctx, Nebulax.GLOW, a[0], a[1], size, 0xC0000000 | Visuals.auto(WEATHER, "tone", 0xFFFFFF));
             } else {
                 float[] b = Nebulax.project(q.x + q.vx * (td - 0.6), q.y + q.vy * (td - 0.6), q.z + q.vz * (td - 0.6), sw, sh);
-                Nebulax.line(ctx, a, b, 0x90A8C8FF);
+                Nebulax.line(ctx, a, b, 0x90000000 | Visuals.auto(WEATHER, "tone", 0xA8C8FF));
             }
         }
         for (Rip r : RIPS) {
             float k = Math.min(1f, (Nebulax.tickCount - r.born + td) / r.life);
-            int col = ((int) (200 * (1 - k)) << 24) | 0xA8C8FF;
+            int col = ((int) (200 * (1 - k)) << 24) | Visuals.auto(WEATHER, "tone", 0xA8C8FF);
             Nebulax.ring(ctx, r.x, r.y, r.z, 0.1 + k * 0.6, col, sw, sh);
             if (puddles) Nebulax.ring(ctx, r.x, r.y, r.z, 0.05 + k * 0.9, col, sw, sh);
         }
@@ -468,7 +468,7 @@ public class Extras {
         float td = mc.getRenderTickCounter().getTickProgress(false);
         if (ATMOS.on) atmosDraw(ctx, mc, sw, sh, td);
         if (WEATHER.on) weatherDraw(ctx, mc, sw, sh, td);
-        if (BODYGLOW.on) bodyGlow(ctx, mc, sw, sh, td);
+        if (BODYGLOW.on) Visuals.bodyGlow(ctx, mc, sw, sh, td);
         boolean third = !mc.options.getPerspective().isFirstPerson();
         if (third && WINGS.on) wings(ctx, mc, sw, sh, td);
         if (third && ACCESSORY.on) accessory(ctx, mc, sw, sh, td);
@@ -596,14 +596,16 @@ public class Extras {
         int col = Nebulax.COLORS[ARROWTAG.i("color")];
         var list = mc.world.getEntitiesByClass(PersistentProjectileEntity.class, mc.player.getBoundingBox().expand(r), e -> true);
         for (PersistentProjectileEntity a : list) {
-            if (a.getVelocity().lengthSquared() < 0.01) continue;
+            boolean landed = a.getVelocity().lengthSquared() < 0.01;
+            if (landed && !ARROWTAG.b("landed")) continue;
             Vec3d pos = a.getLerpedPos(td);
             float[] q = Nebulax.project(pos.x, pos.y, pos.z, sw, sh);
             if (q == null) continue;
             Entity o = a.getOwner();
             String n = o == null ? "?" : o.getName().getString();
-            String s = n + " " + Math.round(Math.sqrt(a.squaredDistanceTo(mc.player))) + "m";
+            String s = Visuals.arrowText(n, Math.round(Math.sqrt(a.squaredDistanceTo(mc.player))));
             int w = mc.textRenderer.getWidth(Nebulax.t(s));
+            if (ARROWTAG.b("back")) ctx.fill((int) q[0] - w / 2 - 3, (int) q[1] - 14, (int) q[0] + w / 2 + 3, (int) q[1] - 2, 0x90000000);
             ctx.drawText(mc.textRenderer, Nebulax.t(s), (int) q[0] - w / 2, (int) q[1] - 12, col, true);
             Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], 8f, (col & 0xFFFFFF) | 0xB0000000);
         }
