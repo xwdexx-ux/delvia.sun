@@ -14,6 +14,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.2.0' }
+      - run: if [ -f nebulax-update.zip ]; then unzip -o nebulax-update.zip; fi
       - run: gradle build
       - name: Release
         env:
