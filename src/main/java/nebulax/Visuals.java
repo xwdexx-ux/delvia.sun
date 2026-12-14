@@ -1,10 +1,10 @@
-package nebulax;
+package delvia;
 
 import javazoom.jl.decoder.Bitstream;
 import javazoom.jl.decoder.Decoder;
 import javazoom.jl.decoder.Header;
 import javazoom.jl.decoder.SampleBuffer;
-import nebulax.mixin.HandledScreenAccessor;
+import delvia.mixin.HandledScreenAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.ShulkerBoxBlock;
@@ -48,71 +48,71 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Additional visuals and HUD indicators. */
 public class Visuals {
-    static final String[] AUTO = {"Auto", "White", "Purple", "Red", "Green", "Aqua", "Yellow", "Pink", "Orange", "Blue", "Lime"};
+    static final String[] AUTO = {"Auto", "White", "Amber", "Red", "Green", "Aqua", "Yellow", "Pink", "Orange", "Blue", "Lime"};
 
     // ---------- new modules ----------
-    static final Nebulax.Mod HITCOLOR = Nebulax.mod("hitcolor", "Hit Color", 0, false, false, false,
+    static final Delvia.Mod HITCOLOR = Delvia.mod("hitcolor", "Hit Color", 0, false, false, false,
             color("color", "Color", 2), sl("power", "Opacity", 5, 90, 30));
-    static final Nebulax.Mod ARMORCOLOR = Nebulax.mod("armorcolor", "Armor Color", 0, false, false, false,
+    static final Delvia.Mod ARMORCOLOR = Delvia.mod("armorcolor", "Armor Color", 0, false, false, false,
             md("mode", "Mode", 0, "Solid", "Gradient", "Rainbow"), color("color", "Color", 1), color("color2", "Color 2", 4),
             sl("speed", "Speed", 10, 300, 100));
-    static final Nebulax.Mod ENCHANT = Nebulax.mod("enchant", "Custom Enchant", 0, false, false, false,
+    static final Delvia.Mod ENCHANT = Delvia.mod("enchant", "Custom Enchant", 0, false, false, false,
             color("color", "Color", 1), color("color2", "Color 2", 4), bl("grad", "Gradient", true), sl("glow", "Glow", 20, 250, 120));
-    static final Nebulax.Mod FOG = Nebulax.mod("fogblur", "Fog Blur", 0, false, false, false,
+    static final Delvia.Mod FOG = Delvia.mod("fogblur", "Fog Blur", 0, false, false, false,
             md("color", "Color", 0, AUTO), sl("power", "Strength", 5, 100, 40), sl("height", "Density", 5, 60, 25),
             sl("dist", "Distance", -30, 30, 0));
-    static final Nebulax.Mod ITEMPHYS = Nebulax.mod("itemphys", "Item Physics", 0, false, false, false,
+    static final Delvia.Mod ITEMPHYS = Delvia.mod("itemphys", "Item Physics", 0, false, false, false,
             md("fall", "Falling", 0, "Tumble", "Flat", "Upright"), sl("spin", "Rotation", 0, 300, 100),
             sl("bounce", "Bounce", 0, 100, 40), sl("friction", "Friction", 10, 100, 50));
-    static final Nebulax.Mod COMBO = Nebulax.mod("combo", "Hit Counter", 1, true, true, false,
+    static final Delvia.Mod COMBO = Delvia.mod("combo", "Hit Counter", 1, true, true, false,
             md("style", "Style", 0, "Big", "Compact", "Minimal"), color("color", "Color", 1), color("color2", "Color 2", 6),
             sl("window", "Window, s", 1, 10, 3), bl("miss", "Reset on miss", true));
-    static final Nebulax.Mod TOTEMS = Nebulax.mod("totemtrack", "Totem Tracker", 1, true, true, false,
+    static final Delvia.Mod TOTEMS = Delvia.mod("totemtrack", "Totem Tracker", 1, true, true, false,
             sl("sec", "Seconds", 5, 120, 30), sl("rows", "Lines", 1, 10, 5),
             md("format", "Format", 0, "Name x2", "Name: 2 totems", "Compact"), bl("self", "Show me", true));
-    static final Nebulax.Mod SHULKER = Nebulax.mod("shulker", "Shulker Preview", 1, false, false, false,
+    static final Delvia.Mod SHULKER = Delvia.mod("shulker", "Shulker Preview", 1, false, false, false,
             bl("counts", "Show counts", true), bl("world", "Dropped boxes", true), bl("held", "Held box", false),
             md("frame", "Frame", 1, "None", "Line", "Glow"), color("color", "Color", 1), sl("alpha", "Background", 0, 100, 85));
 
-    static final Nebulax.Mod COLORFX = Nebulax.mod("colorfx", "Color Correction", 0, false, false, false,
+    static final Delvia.Mod COLORFX = Delvia.mod("colorfx", "Color Correction", 0, false, false, false,
             color("color", "Tint color", 1), sl("tint", "Tint, %", 0, 100, 0), sl("hue", "Hue shift", 0, 360, 0),
             sl("temp", "Temperature", -50, 50, 0), sl("bright", "Brightness", -50, 50, 0),
             sl("contrast", "Contrast", -50, 50, 0), sl("sat", "Desaturate, %", 0, 100, 0));
 
-    private static Nebulax.Setting sl(String k, String l, double a, double b, double d) { return Nebulax.slider(k, l, a, b, d); }
-    private static Nebulax.Setting bl(String k, String l, boolean d) { return Nebulax.bool(k, l, d); }
-    private static Nebulax.Setting md(String k, String l, int d, String... m) { return Nebulax.mode(k, l, d, m); }
-    private static Nebulax.Setting color(String k, String l, int d) { return Nebulax.mode(k, l, d, Nebulax.COLORN); }
+    private static Delvia.Setting sl(String k, String l, double a, double b, double d) { return Delvia.slider(k, l, a, b, d); }
+    private static Delvia.Setting bl(String k, String l, boolean d) { return Delvia.bool(k, l, d); }
+    private static Delvia.Setting md(String k, String l, int d, String... m) { return Delvia.mode(k, l, d, m); }
+    private static Delvia.Setting color(String k, String l, int d) { return Delvia.mode(k, l, d, Delvia.COLORN); }
 
-    static void more(Nebulax.Mod m, Nebulax.Setting... s) {
-        Nebulax.Setting[] r = Arrays.copyOf(m.settings, m.settings.length + s.length);
+    static void more(Delvia.Mod m, Delvia.Setting... s) {
+        Delvia.Setting[] r = Arrays.copyOf(m.settings, m.settings.length + s.length);
         System.arraycopy(s, 0, r, m.settings.length, s.length);
         m.settings = r;
     }
 
     // ---------- init (must run before the config is loaded) ----------
-    static final Path SOUNDS = FabricLoader.getInstance().getConfigDir().resolve("nebulax_sounds");
+    static final Path SOUNDS = FabricLoader.getInstance().getConfigDir().resolve("delvia_sounds");
 
     static void init() {
-        more(Nebulax.KILLFX, md("style", "Animation", 0, "Burst", "Nova", "Pillar", "Spiral", "Lightning", "Soul"),
+        more(Delvia.KILLFX, md("style", "Animation", 0, "Burst", "Nova", "Pillar", "Spiral", "Lightning", "Soul"),
                 color("color", "Color", 1), color("color2", "Color 2", 4), sl("size", "Size", 50, 200, 100), sl("time", "Time, 0.1s", 5, 40, 12));
-        more(Nebulax.TOTEMFX, md("style", "Visual", 0, "Nova", "Helix", "Angel", "Rings", "Shatter"),
+        more(Delvia.TOTEMFX, md("style", "Visual", 0, "Nova", "Helix", "Angel", "Rings", "Shatter"),
                 color("color", "Color", 5), color("color2", "Color 2", 3), sl("power", "Intensity", 1, 10, 5),
                 bl("flash", "Screen flash", true), bl("all", "All players", true), bl("mp3", "Custom MP3", false), sl("vol", "Volume", 0, 100, 70));
-        more(Nebulax.HITFX, md("shape", "Shape", 0, "Glow", "Stars", "Hearts", "Shards"), md("color", "Color", 0, AUTO),
+        more(Delvia.HITFX, md("shape", "Shape", 0, "Glow", "Stars", "Hearts", "Shards"), md("color", "Color", 0, AUTO),
                 sl("alpha", "Opacity", 10, 100, 100), sl("size", "Size", 50, 250, 100));
-        more(Nebulax.JUMP, md("style", "Style", 0, "Ring", "Double", "Disc", "Star"), md("color", "Color", 0, AUTO),
+        more(Delvia.JUMP, md("style", "Style", 0, "Ring", "Double", "Disc", "Star"), md("color", "Color", 0, AUTO),
                 color("color2", "Color 2", 4), sl("time", "Time, 0.1s", 3, 30, 7), sl("width", "Thickness", 1, 8, 2),
                 md("fade", "Fade", 0, "Linear", "Smooth", "Late"));
-        more(Nebulax.TARGETESP, color("color2", "Color 2", 4), sl("size", "Size", 50, 200, 100), sl("height", "Height, %", 0, 100, 50),
+        more(Delvia.TARGETESP, color("color2", "Color 2", 4), sl("size", "Size", 50, 200, 100), sl("height", "Height, %", 0, 100, 50),
                 sl("width", "Thickness", 1, 8, 3), sl("speed", "Speed", 20, 300, 100), sl("glow", "Glow", 0, 100, 50),
                 bl("grad", "Gradient", true), bl("pulse", "Breathing", true), bl("bob", "Float up and down", true), bl("spin", "Rotation", true));
-        more(Nebulax.TRAILS, md("mode", "Mode", 0, "Ribbon", "Echo", "Particles", "Lines"), color("color2", "Color 2", 4),
+        more(Delvia.TRAILS, md("mode", "Mode", 0, "Ribbon", "Echo", "Particles", "Lines"), color("color2", "Color 2", 4),
                 sl("life", "Length, 0.1s", 3, 40, 14), sl("width", "Height, %", 10, 100, 55), sl("glow", "Glow", 0, 100, 50),
                 sl("gravity", "Gravity", -10, 10, 0), sl("wave", "Wave", 0, 10, 0), md("tex", "Texture", 0, "Soft", "Solid", "Striped"));
-        more(Nebulax.WORLDPART, md("color", "Color", 0, AUTO), sl("speed", "Speed", 20, 300, 100), sl("size", "Size", 50, 300, 100),
+        more(Delvia.WORLDPART, md("color", "Color", 0, AUTO), sl("speed", "Speed", 20, 300, 100), sl("size", "Size", 50, 300, 100),
                 bl("turb", "Turbulence", false));
-        more(Nebulax.AUTUMN, sl("size", "Size", 50, 250, 100), sl("wind", "Wind", 0, 100, 25), sl("speed", "Speed", 30, 250, 100),
+        more(Delvia.AUTUMN, sl("size", "Size", 50, 250, 100), sl("wind", "Wind", 0, 100, 25), sl("speed", "Speed", 30, 250, 100),
                 sl("tint", "Warm tint", 0, 60, 12));
         more(Extras.WEATHER, md("tone", "Color", 0, AUTO));
         more(Extras.BODYGLOW, md("mode", "Mode", 0, "Soft", "Outline", "Aura", "Pulse"), color("color2", "Color 2", 4),
@@ -120,26 +120,28 @@ public class Visuals {
         more(Extras.HITRANGE, bl("circle", "Circle", true), md("who", "Circle for", 0, "Me", "Others", "All"),
                 sl("radius", "Radius, 0.1", 20, 60, 30), sl("width", "Thickness", 1, 8, 2), sl("opacity", "Opacity", 10, 100, 80),
                 color("in", "In range", 3), color("out", "Out of range", 2));
-        more(Nebulax.VIEW, md("swing", "Swing", 0, "Vanilla", "Smooth", "Block", "Spin", "Stab", "None"),
+        more(Delvia.VIEW, md("swing", "Swing", 0, "Vanilla", "Smooth", "Block", "Spin", "Stab", "None"),
                 sl("sspeed", "Swing speed", 50, 200, 100), sl("samp", "Swing power", 20, 200, 100),
                 sl("rx", "Tilt X", -90, 90, 0), sl("ry", "Tilt Y", -90, 90, 0), sl("rz", "Tilt Z", -90, 90, 0),
                 bl("hglow", "Hand glow", false), color("hcolor", "Glow color", 1),
-                sl("mz", "Main Z", -100, 100, 0), sl("oz", "Off Z", -100, 100, 0),
+                sl("mz", "Main Z", -200, 200, 0), sl("oz", "Off Z", -200, 200, 0),
+                sl("mrx", "Main tilt X", -180, 180, 0), sl("mry", "Main tilt Y", -180, 180, 0), sl("mrz", "Main tilt Z", -180, 180, 0),
+                sl("orx", "Off tilt X", -180, 180, 0), sl("ory", "Off tilt Y", -180, 180, 0), sl("orz", "Off tilt Z", -180, 180, 0),
                 md("shader", "Shader", 0, "Off", "Web", "Pulse", "Energy", "Waves", "Gradient"), color("hcolor2", "Shader color 2", 4),
                 sl("hspeed", "Shader speed", 20, 300, 100), sl("hpower", "Shader power", 10, 100, 60));
-        more(Nebulax.PREDICT, sl("width", "Thickness", 1, 8, 2), bl("grad", "Gradient", false), color("color2", "Color 2", 6),
+        more(Delvia.PREDICT, sl("width", "Thickness", 1, 8, 2), bl("grad", "Gradient", false), color("color2", "Color 2", 6),
                 bl("glow", "Glow", true), bl("eta", "Flight time", true));
         more(Extras.ARROWTAG, bl("landed", "Landed arrows", true),
                 md("format", "Format", 0, "Name 12m", "Name", "12m", "[Name] 12m"), bl("back", "Background", true));
-        more(Nebulax.LOWHP, bl("heart", "Heart", true), color("color", "Color", 2), sl("power", "Pulse", 1, 10, 5),
+        more(Delvia.LOWHP, bl("heart", "Heart", true), color("color", "Color", 2), sl("power", "Pulse", 1, 10, 5),
                 sl("x", "Heart X, %", 5, 95, 50), sl("y", "Heart Y, %", 5, 95, 68),
                 md("sound", "Sound", 1, "Off", "Heartbeat", "MP3"), sl("vol", "Volume", 0, 100, 60));
-        more(Nebulax.ARMOR, md("dir", "Layout", 0, "Vertical", "Horizontal"), md("text", "Text", 0, "Percent", "Durability", "Bar"),
+        more(Delvia.ARMOR, md("dir", "Layout", 0, "Vertical", "Horizontal"), md("text", "Text", 0, "Percent", "Durability", "Bar"),
                 md("tone", "Color", 0, AUTO));
-        more(Nebulax.INVENTORY, md("frame", "Frame", 0, "None", "Line", "Glow"), color("color", "Color", 1));
-        more(Nebulax.CROSSHAIR, bl("dot", "Center dot", false), sl("dotsize", "Dot size", 1, 6, 2));
-        more(Nebulax.KEYBINDS, md("filter", "Show", 0, "All", "Active", "Bound"), md("font", "Font", 0, "Nebulax", "Large"));
-        more(Nebulax.PICKUPS, sl("rows", "Lines", 1, 12, 6), md("format", "Format", 0, "+3 Name", "Name x3", "+3"));
+        more(Delvia.INVENTORY, md("frame", "Frame", 0, "None", "Line", "Glow"), color("color", "Color", 1));
+        more(Delvia.CROSSHAIR, bl("dot", "Center dot", false), sl("dotsize", "Dot size", 1, 6, 2));
+        more(Delvia.KEYBINDS, md("filter", "Show", 0, "All", "Active", "Bound"), md("font", "Font", 0, "Delvia", "Large"));
+        more(Delvia.PICKUPS, sl("rows", "Lines", 1, 12, 6), md("format", "Format", 0, "+3 Name", "Name x3", "+3"));
 
         String[][] ru = {{"Hit Color", "Цвет урона"}, {"Armor Color", "Цвет брони"}, {"Custom Enchant", "Свои чары"},
                 {"Fog Blur", "Мягкий туман"}, {"Item Physics", "Физика предметов"}, {"Hit Counter", "Счётчик ударов"},
@@ -158,25 +160,20 @@ public class Visuals {
                 {"Show", "Показывать"}, {"Font", "Шрифт"}, {"Lines", "Строк"}, {"Reset on miss", "Сброс при промахе"},
                 {"Ratio", "Пропорции"}, {"Stretch", "Растяг"}, {"Custom", "Своё значение"}, {"Custom ratio, x100", "Своё соотношение, x100"},
                 {"Height, %", "Высота, %"}, {"Breathing", "Дыхание"}, {"Float up and down", "Плавание вверх-вниз"},
-                {"Main Z", "Основная рука Z"}, {"Off Z", "Вторая рука Z"}, {"Shader", "Шейдер"}, {"Shader color 2", "Цвет шейдера 2"},
+                {"Main Z", "Основная рука Z"}, {"Off Z", "Вторая рука Z"}, {"Main tilt X", "Основная: наклон X"}, {"Main tilt Y", "Основная: наклон Y"}, {"Main tilt Z", "Основная: наклон Z"}, {"Off tilt X", "Вторая: наклон X"}, {"Off tilt Y", "Вторая: наклон Y"}, {"Off tilt Z", "Вторая: наклон Z"}, {"Shader", "Шейдер"}, {"Shader color 2", "Цвет шейдера 2"},
                 {"Shader speed", "Скорость шейдера"}, {"Shader power", "Сила шейдера"}, {"Off", "Выкл"}, {"Web", "Паутина"},
                 {"Energy", "Энергия"}, {"Waves", "Волны"}, {"Halloween", "Хэллоуин"}, {"Galaxy", "Галактика"},
                 {"Color Correction", "Цветокоррекция"}, {"Tint color", "Цвет оттенка"}, {"Tint, %", "Оттенок, %"}, {"Hue shift", "Сдвиг оттенка"},
                 {"Temperature", "Температура"}, {"Brightness", "Яркость"}, {"Contrast", "Контраст"}, {"Desaturate, %", "Обесцвечивание, %"}};
-        for (String[] r : ru) Nebulax.RU.put(r[0], r[1]);
+        for (String[] r : ru) Delvia.RU.put(r[0], r[1]);
 
         try { Files.createDirectories(SOUNDS); } catch (Exception ignored) { }
-
-        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
-            if (!(screen instanceof net.minecraft.client.gui.screen.GameMenuScreen)) return;
-            ScreenEvents.beforeRender(screen).register((s, ctx, mx, my, delta) -> pauseBackdrop(ctx, s.width, s.height));
-        });
 
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             if (!(screen instanceof HandledScreen<?> hs)) return;
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (!SHULKER.on) return;
-                var slot = ((HandledScreenAccessor) hs).nebulax$slot();
+                var slot = ((HandledScreenAccessor) hs).delvia$slot();
                 if (slot == null || !isShulker(slot.getStack())) return;
                 int x = Math.max(2, Math.min(s.width - 170, mx - 176)), y = Math.max(2, Math.min(s.height - 70, my - 30));
                 shulker(ctx, slot.getStack(), x, y);
@@ -184,27 +181,14 @@ public class Visuals {
         });
     }
 
-    // меню паузы: мягкая туманность и медленные падающие звёзды
-    static void pauseBackdrop(DrawContext ctx, int w, int h) {
-        double t = now() % 1000000 / 1000.0;
-        ctx.fillGradient(0, 0, w, h, 0xB0180E30, 0xC0080610);
-        for (int i = 0; i < 3; i++) {
-            int cx = (int) (w * (0.2 + 0.3 * i) + Math.sin(t * 0.25 + i * 2) * 40);
-            int cy = (int) (h * 0.5 + Math.cos(t * 0.2 + i) * h * 0.25);
-            for (int q = 9; q > 0; q--)
-                Nebulax.round(ctx, cx - q * 14, cy - q * 14, q * 28, q * 28, q * 14, i % 2 == 0 ? 0x067C4DFF : 0x06D94DFF);
-        }
-        Nebulax.fallingStars(ctx, 0, 0, w, h, 0.9, Math.max(24, Math.min(100, w * h / 8000)));
-    }
-
     // ---------- helpers ----------
     static final Random RND = new Random();
     static double rnd() { return RND.nextDouble() - 0.5; }
     static long now() { return System.currentTimeMillis(); }
-    static int rgb(Nebulax.Mod m, String k) { return Nebulax.COLORS[m.i(k)] & 0xFFFFFF; }
-    static int auto(Nebulax.Mod m, String k, int fallback) {
+    static int rgb(Delvia.Mod m, String k) { return Delvia.COLORS[m.i(k)] & 0xFFFFFF; }
+    static int auto(Delvia.Mod m, String k, int fallback) {
         int i = m.i(k);
-        return (i == 0 ? fallback : Nebulax.COLORS[i - 1]) & 0xFFFFFF;
+        return (i == 0 ? fallback : Delvia.COLORS[i - 1]) & 0xFFFFFF;
     }
     static int argb(double a, int rgb) { return ((int) (Math.max(0, Math.min(1, a)) * 255) << 24) | (rgb & 0xFFFFFF); }
     static int mix(int a, int b, double t) {
@@ -215,10 +199,10 @@ public class Visuals {
         return r << 16 | g << 8 | bl;
     }
     static float[] p(double x, double y, double z, DrawContext c) {
-        return Nebulax.project(x, y, z, c.getScaledWindowWidth(), c.getScaledWindowHeight());
+        return Delvia.project(x, y, z, c.getScaledWindowWidth(), c.getScaledWindowHeight());
     }
     static float perBlock(DrawContext c, float depth) {
-        return (float) (c.getScaledWindowHeight() / (2 * Math.tan(Math.toRadians(Nebulax.camFov) / 2) * depth));
+        return (float) (c.getScaledWindowHeight() / (2 * Math.tan(Math.toRadians(Delvia.camFov) / 2) * depth));
     }
 
     static void thick(DrawContext ctx, float[] a, float[] b, int color, float width) {
@@ -301,13 +285,13 @@ public class Visuals {
             } else if (b.shape == 4) {
                 double[] o = b.at(Math.max(0, s - 0.25));
                 thick(ctx, p(o[0], o[1], o[2], ctx), q, c, 1.5f);
-                Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], size * 2, c);
+                Delvia.sprite(ctx, Delvia.GLOW, q[0], q[1], size * 2, c);
             } else if (b.shape == 5) {
                 float[] top = p(w[0], w[1] + 3, w[2], ctx);
                 thick(ctx, q, top, argb(0.25 * (1 - k), b.color), 5);
                 thick(ctx, q, top, argb(0.7 * (1 - k), b.color), 1);
             } else {
-                Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], size * 2, c);
+                Delvia.sprite(ctx, Delvia.GLOW, q[0], q[1], size * 2, c);
                 if (b.shape == 1) {
                     ctx.fill((int) (q[0] - size), (int) q[1], (int) (q[0] + size), (int) q[1] + 1, c);
                     ctx.fill((int) q[0], (int) (q[1] - size), (int) q[0] + 1, (int) (q[1] + size), c);
@@ -384,7 +368,7 @@ public class Visuals {
                 }
                 case 5 -> figure(ctx, a.x, a.y - 1 + out * 2.5, a.z, 1.8 * s, c1, 2);
                 case 7 -> {
-                    double yaw = Math.toRadians(Nebulax.camYaw);
+                    double yaw = Math.toRadians(Delvia.camYaw);
                     for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 7; i++) {
                         double an = Math.toRadians(80 - i * 17) * Math.min(1, out * 1.3), len = (2 - i * 0.18) * s * out;
                         thick(ctx, Extras.local(new Vec3d(a.x, a.y, a.z), yaw, 0, 0.3, 0, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight()),
@@ -420,7 +404,7 @@ public class Visuals {
             {-.25, .38}, {-.5, .38}, {-.5, .75}, {-.25, .75}};
 
     static void figure(DrawContext ctx, double x, double y, double z, double h, int color, float width) {
-        double yaw = Math.toRadians(Nebulax.camYaw), rx = -Math.cos(yaw), rz = -Math.sin(yaw);
+        double yaw = Math.toRadians(Delvia.camYaw), rx = -Math.cos(yaw), rz = -Math.sin(yaw);
         float[] prev = null, first = null;
         for (double[] v : SHAPE) {
             float[] q = p(x + rx * v[0] * h * 0.6, y + v[1] * h, z + rz * v[0] * h * 0.6, ctx);
@@ -433,9 +417,9 @@ public class Visuals {
 
     // ---------- events ----------
     static void onHit(LivingEntity le) {
-        var hf = Nebulax.HITFX;
+        var hf = Delvia.HITFX;
         if (hf.on) {
-            int c = auto(hf, "color", Nebulax.FXCOL[hf.i("fx")]);
+            int c = auto(hf, "color", Delvia.FXCOL[hf.i("fx")]);
             for (int i = 0; i < hf.i("count"); i++) {
                 Bit b = bit(hf.i("shape"), c, 0.07 * hf.s("size").val / 100, 700, le.getX(), le.getBodyY(0.6), le.getZ(),
                         rnd() * 4, rnd() * 3 + 1, rnd() * 4);
@@ -452,7 +436,7 @@ public class Visuals {
     }
 
     static void kill(LivingEntity le) {
-        var k = Nebulax.KILLFX;
+        var k = Delvia.KILLFX;
         double x = le.getX(), y = le.getBodyY(0.5), z = le.getZ(), s = k.s("size").val / 100;
         int c1 = rgb(k, "color"), c2 = rgb(k, "color2"), style = k.i("style"), life = k.i("time") * 100;
         for (int i = 0; i < k.i("count"); i++) {
@@ -474,7 +458,7 @@ public class Visuals {
             tt.count++;
             tt.last = now();
         }
-        var m = Nebulax.TOTEMFX;
+        var m = Delvia.TOTEMFX;
         if (!m.on || !me && !m.b("all")) return;
         double x = e.getX(), y = e.getY() + 1, z = e.getZ(), power = m.i("power") / 5.0;
         int c1 = rgb(m, "color"), c2 = rgb(m, "color2");
@@ -500,10 +484,10 @@ public class Visuals {
     }
 
     static void drawJumps(DrawContext ctx) {
-        var m = Nebulax.JUMP;
+        var m = Delvia.JUMP;
         long t = now(), life = m.i("time") * 100L;
         JUMPS.removeIf(j -> t - j.born > life);
-        int c1 = auto(m, "color", Nebulax.FXCOL[m.i("fx")]), c2 = rgb(m, "color2"), style = m.i("style");
+        int c1 = auto(m, "color", Delvia.FXCOL[m.i("fx")]), c2 = rgb(m, "color2"), style = m.i("style");
         float w = m.i("width");
         for (Jump j : JUMPS) {
             double k = (t - j.born) / (double) life, r = 0.3 + (1 - (1 - k) * (1 - k)) * m.i("radius") / 8.0;
@@ -548,7 +532,7 @@ public class Visuals {
                 && c.crosshairTarget != null && c.crosshairTarget.getType() == HitResult.Type.MISS) combo = 0;
         prevAttack = atk;
 
-        var tr = Nebulax.TRAILS;
+        var tr = Delvia.TRAILS;
         long life = tr.i("life") * 100L;
         TRAIL.removeIf(s -> now() - s.born > life);
         var v = p.getVelocity();
@@ -558,7 +542,7 @@ public class Visuals {
                     bit(0, mix(rgb(tr, "color"), rgb(tr, "color2"), Math.random()), 0.06, (int) life,
                             p.getX() + rnd() * 0.5, p.getY() + 0.1 + Math.random() * 0.3, p.getZ() + rnd() * 0.5,
                             rnd() * 0.2, 0.2, rnd() * 0.2).g = tr.s("gravity").val * 0.3;
-            } else if (tr.i("mode") != 1 || Nebulax.tickCount % Math.max(1, 7 - tr.i("len")) == 0) {
+            } else if (tr.i("mode") != 1 || Delvia.tickCount % Math.max(1, 7 - tr.i("len")) == 0) {
                 Step s = new Step();
                 s.x = p.getX(); s.y = p.getY(); s.z = p.getZ(); s.yaw = p.getBodyYaw();
                 TRAIL.addLast(s);
@@ -571,8 +555,8 @@ public class Visuals {
     }
 
     static void worldParticles(MinecraftClient c) {
-        var m = Nebulax.WORLDPART;
-        if (!m.on || Nebulax.tickCount % 4 != 0) return;
+        var m = Delvia.WORLDPART;
+        if (!m.on || Delvia.tickCount % 4 != 0) return;
         int type = m.i("type");
         int[] base = {0xFFFFFF, 0xFFA8CF, 0x9C98A8, 0x66E0FF, 0xD8CCFF, 0xA675FF, 0x7FD8FF};
         int col = auto(m, "color", base[type]);
@@ -597,8 +581,8 @@ public class Visuals {
     }
 
     static void leaves(MinecraftClient c) {
-        var m = Nebulax.AUTUMN;
-        if (!m.on || Nebulax.tickCount % 4 != 0) return;
+        var m = Delvia.AUTUMN;
+        if (!m.on || Delvia.tickCount % 4 != 0) return;
         int[] pal = {0xE8761A, 0xC0392B, 0xE6B800};
         int mode = m.i("color");
         double sp = m.s("speed").val / 100, wind = m.s("wind").val / 40;
@@ -611,7 +595,7 @@ public class Visuals {
     }
 
     static void heartbeat(MinecraftClient c) {
-        var m = Nebulax.LOWHP;
+        var m = Delvia.LOWHP;
         float hp = c.player.getHealth();
         if (!m.on || hp <= 0 || hp >= m.s("hp").val || m.i("sound") == 0) { beat = 0; return; }
         if (--beat > 0) return;
@@ -653,12 +637,12 @@ public class Visuals {
                 }
                 if (line != null) line.drain();
             } catch (Exception e) {
-                System.err.println("Nebulax: cannot play " + name + ": " + e);
+                System.err.println("Delvia: cannot play " + name + ": " + e);
             } finally {
                 if (line != null) line.close();
                 PLAYING.remove(name);
             }
-        }, "nebulax-mp3");
+        }, "delvia-mp3");
         t.setDaemon(true);
         t.start();
     }
@@ -698,9 +682,9 @@ public class Visuals {
                     int lit = mix(0, tone, Math.min(1, lum / 255.0 * glow * 1.4));
                     img.setColorArgb(x, y, (argb & 0xFF000000) | lit);
                 }
-                c.getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "nebulax glint", img));
+                c.getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "delvia glint", img));
             } catch (Exception e) {
-                System.err.println("Nebulax: glint " + e);
+                System.err.println("Delvia: glint " + e);
             }
         }
     }
@@ -715,17 +699,46 @@ public class Visuals {
         return 0xFF000000 | c;
     }
 
-    // ---------- hand ----------
+    // ---------- hands: position / scale / tilt of both hands (and the items in them), eased every frame ----------
     static boolean handPushed;
+    // current (displayed) values per hand: x, y, z, scale %, tiltX, tiltY, tiltZ
+    static final float[][] HAND = {{0, 0, 0, 100, 0, 0, 0}, {0, 0, 0, 100, 0, 0, 0}};
+    static final float[] HAND_DEFAULT = {0, 0, 0, 100, 0, 0, 0};
+    static final String[] HAND_KEYS = {"x", "y", "z", "s", "rx", "ry", "rz"};
+
+    static float handTarget(boolean main, int i) {
+        // key names: main -> mx my mz ms mrx mry mrz, off -> ox oy oz os orx ory orz
+        return (float) Delvia.VIEW.s((main ? "m" : "o") + HAND_KEYS[i]).val;
+    }
 
     public static float hand(MatrixStack m, Hand hand, float swing) {
-        Nebulax.hand(m, hand);
+        m.push();
         handPushed = true;
-        var v = Nebulax.VIEW;
+        var v = Delvia.VIEW;
+        boolean main = hand == Hand.MAIN_HAND;
+        float[] c = HAND[main ? 0 : 1];
+        float k = 1f - (float) Math.exp(-14f * Delvia.dt());          // frame-rate independent easing
+        boolean moving = false;
+        for (int i = 0; i < 7; i++) {
+            float to = v.on ? handTarget(main, i) : HAND_DEFAULT[i];
+            c[i] += (to - c[i]) * k;
+            if (Math.abs(to - c[i]) < (i == 3 ? 0.05f : 0.02f)) c[i] = to; else moving = true;
+        }
+        boolean neutral = !moving;
+        for (int i = 0; i < 7 && neutral; i++) if (c[i] != HAND_DEFAULT[i]) neutral = false;
+        if (neutral && !v.on) return swing;                            // nothing to apply, vanilla look
+
+        float side = main ? 1f : -1f, px = side * 0.56f, py = -0.52f, pz = -0.72f;
+        float sc = Math.max(0.05f, c[3] / 100f);
+        // everything pivots around the hand's resting point, so scaling grows from the hand, not from the screen centre
+        m.translate(px + side * c[0] / 200f, py + c[1] / 200f, pz + c[2] / 200f);
+        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(c[4]));
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(c[5] * side));
+        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(c[6] * side));
+        m.scale(sc, sc, sc);
+        m.translate(-px, -py, -pz);
         if (!v.on) return swing;
-        m.translate(0f, 0f, (float) v.s(hand == Hand.MAIN_HAND ? "mz" : "oz").val / 100f);
-        float side = hand == Hand.MAIN_HAND ? 1f : -1f;
-        float px = side * 0.56f, py = -0.52f, pz = -0.72f;
+
         m.translate(px, py, pz);
         m.multiply(RotationAxis.POSITIVE_X.rotationDegrees((float) v.s("rx").val));
         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) v.s("ry").val * side));
@@ -804,11 +817,11 @@ public class Visuals {
             ctx.fillGradient(0, hy - h, sw, hy, c, mid);
             ctx.fillGradient(0, hy, sw, hy + h, mid, c);
         }
-        if (Nebulax.AUTUMN.on && Nebulax.AUTUMN.i("tint") > 0)
-            ctx.fill(0, 0, sw, sh, argb(Nebulax.AUTUMN.s("tint").val / 300, 0xE8761A));
+        if (Delvia.AUTUMN.on && Delvia.AUTUMN.i("tint") > 0)
+            ctx.fill(0, 0, sw, sh, argb(Delvia.AUTUMN.s("tint").val / 300, 0xE8761A));
         if (Extras.HITRANGE.on && Extras.HITRANGE.b("circle")) rangeCircle(ctx, mc, td);
-        if (Nebulax.TRAILS.on && Nebulax.TRAILS.i("mode") != 2) trails(ctx, mc, td);
-        if (Nebulax.TARGETESP.on) targetEsp(ctx, mc, td);
+        if (Delvia.TRAILS.on && Delvia.TRAILS.i("mode") != 2) trails(ctx, mc, td);
+        if (Delvia.TARGETESP.on) targetEsp(ctx, mc, td);
         drawJumps(ctx);
         drawAnims(ctx);
         drawBits(ctx);
@@ -845,13 +858,13 @@ public class Visuals {
         for (int i = 0; i <= 36; i++) {
             double a = i * Math.PI / 18;
             float[] q = {cx + (float) Math.cos(a) * r, cy + (float) Math.sin(a) * r};
-            Nebulax.line(ctx, prev, q, color);
+            Delvia.line(ctx, prev, q, color);
             prev = q;
         }
     }
 
     static void handShader(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
-        var v = Nebulax.VIEW;
+        var v = Delvia.VIEW;
         int mode = v.i("shader");
         if (!v.on || mode == 0 || mc.currentScreen != null || !mc.options.getPerspective().isFirstPerson()) return;
         int c1 = rgb(v, "hcolor"), c2 = rgb(v, "hcolor2");
@@ -870,7 +883,7 @@ public class Visuals {
             }
             for (int i = 0; i < n; i++) {
                 float[] a = {cx, cy}, b = {pts[rings][i * 2], pts[rings][i * 2 + 1]};
-                Nebulax.line(ctx, a, b, argb(pw * 0.55, c1));
+                Delvia.line(ctx, a, b, argb(pw * 0.55, c1));
             }
             for (int k = 1; k <= rings; k++) {
                 for (int i = 0; i < n; i++) {
@@ -878,8 +891,8 @@ public class Visuals {
                     float[] a = {pts[k][i * 2], pts[k][i * 2 + 1]}, b = {pts[k][j * 2], pts[k][j * 2 + 1]};
                     float[] mid = {(a[0] + b[0]) / 2 + (cx - (a[0] + b[0]) / 2) * 0.12f, (a[1] + b[1]) / 2 + (cy - (a[1] + b[1]) / 2) * 0.12f};
                     int col = argb(pw * (0.7 - k * 0.1), mix(c1, c2, k / (double) rings));
-                    Nebulax.line(ctx, a, mid, col);
-                    Nebulax.line(ctx, mid, b, col);
+                    Delvia.line(ctx, a, mid, col);
+                    Delvia.line(ctx, mid, b, col);
                 }
             }
         } else if (mode == 2) {
@@ -887,7 +900,7 @@ public class Visuals {
                 double ph = (t * 0.6 + k / 3.0) % 1;
                 circle(ctx, cx, cy, R * (float) (0.2 + 0.9 * ph), argb(pw * (1 - ph) * 0.8, mix(c1, c2, ph)));
             }
-            Nebulax.sprite(ctx, Nebulax.GLOW, cx, cy, R * (float) (1.2 + 0.2 * Math.sin(t * 3)), argb(pw * 0.3, c1));
+            Delvia.sprite(ctx, Delvia.GLOW, cx, cy, R * (float) (1.2 + 0.2 * Math.sin(t * 3)), argb(pw * 0.3, c1));
         } else if (mode == 3) {
             java.util.Random rnd = new java.util.Random(now() / 80);
             for (int k = 0; k < 6; k++) {
@@ -896,11 +909,11 @@ public class Visuals {
                 for (int s = 1; s <= 7; s++) {
                     double rr = R * (0.1 + s * 0.14), aa = a + (rnd.nextDouble() - 0.5) * 0.5;
                     float[] q = {cx + (float) (Math.cos(aa) * rr), cy + (float) (Math.sin(aa) * rr)};
-                    Nebulax.line(ctx, prev, q, argb(pw * (1 - s / 8.0), k % 2 == 0 ? c1 : c2));
+                    Delvia.line(ctx, prev, q, argb(pw * (1 - s / 8.0), k % 2 == 0 ? c1 : c2));
                     prev = q;
                 }
             }
-            Nebulax.sprite(ctx, Nebulax.GLOW, cx, cy, R * 0.9f, argb(pw * 0.35, c2));
+            Delvia.sprite(ctx, Delvia.GLOW, cx, cy, R * 0.9f, argb(pw * 0.35, c2));
         } else if (mode == 4) {
             for (int j = 0; j < 5; j++) {
                 float[] prev = null;
@@ -908,17 +921,17 @@ public class Visuals {
                     float x = cx - R + i * (2 * R / 24);
                     float y = cy + (j - 2) * R * 0.28f + (float) Math.sin(t * 2 + i * 0.5 + j) * R * 0.12f;
                     float[] q = {x, y};
-                    Nebulax.line(ctx, prev, q, argb(pw * (0.85 - 0.12 * Math.abs(j - 2)), mix(c1, c2, j / 4.0)));
+                    Delvia.line(ctx, prev, q, argb(pw * (0.85 - 0.12 * Math.abs(j - 2)), mix(c1, c2, j / 4.0)));
                     prev = q;
                 }
             }
         } else {
             for (int i = 0; i < 3; i++) {
                 double a = t + i * 2.094;
-                Nebulax.sprite(ctx, Nebulax.GLOW, cx + (float) Math.cos(a) * R * 0.35f, cy + (float) Math.sin(a) * R * 0.35f,
+                Delvia.sprite(ctx, Delvia.GLOW, cx + (float) Math.cos(a) * R * 0.35f, cy + (float) Math.sin(a) * R * 0.35f,
                         R * 1.2f, argb(pw * 0.3, mix(c1, c2, i / 2.0)));
             }
-            Nebulax.sprite(ctx, Nebulax.GLOW, cx, cy, R * 1.5f, argb(pw * 0.2, c1));
+            Delvia.sprite(ctx, Delvia.GLOW, cx, cy, R * 1.5f, argb(pw * 0.2, c1));
         }
     }
 
@@ -939,7 +952,7 @@ public class Visuals {
     }
 
     static void trails(DrawContext ctx, MinecraftClient mc, float td) {
-        var m = Nebulax.TRAILS;
+        var m = Delvia.TRAILS;
         if (TRAIL.isEmpty()) return;
         int c1 = rgb(m, "color"), c2 = rgb(m, "color2"), mode = m.i("mode"), tex = m.i("tex");
         long life = m.i("life") * 100L, t = now();
@@ -976,7 +989,7 @@ public class Visuals {
     static float espA;
 
     static void targetEsp(DrawContext ctx, MinecraftClient mc, float td) {
-        var m = Nebulax.TARGETESP;
+        var m = Delvia.TARGETESP;
         LivingEntity cur = mc.targetedEntity instanceof LivingEntity le0 && le0 != mc.player ? le0 : null;
         if (cur != null) { espTarget = cur; espA += (1f - espA) * 0.2f; }
         else { espA = Math.max(0f, espA - 0.06f); if (espA == 0f) espTarget = null; }
@@ -1020,14 +1033,14 @@ public class Visuals {
                 for (int i = 0; i < 24; i++) {
                     double k = (time * 0.6 + i / 24.0) % 1, a = i * 2.4 + time;
                     float[] q = p(at.x + Math.cos(a) * 0.5 * scale, at.y + k * h * 1.1, at.z + Math.sin(a) * 0.5 * scale, ctx);
-                    if (q != null) Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1], 0.25f * perBlock(ctx, q[2]),
+                    if (q != null) Delvia.sprite(ctx, Delvia.GLOW, q[0], q[1], 0.25f * perBlock(ctx, q[2]),
                             argb(power * (1 - k), mix(c1, c2, k)));
                 }
             } else {
                 double pulse = mode == 3 ? 0.75 + 0.25 * Math.sin(time * 5) : 1;
                 for (int i = 0; i < 4; i++) {
                     float[] q = p(at.x, at.y + h * (0.15 + 0.23 * i), at.z, ctx);
-                    if (q != null) Nebulax.sprite(ctx, Nebulax.GLOW, q[0], q[1],
+                    if (q != null) Delvia.sprite(ctx, Delvia.GLOW, q[0], q[1],
                             Math.min(260f, perBlock(ctx, q[2]) * (float) (0.9 * scale * pulse)), argb(power * 0.6, mix(c2, c1, i / 3.0)));
                 }
             }
@@ -1038,7 +1051,7 @@ public class Visuals {
     static void hud(DrawContext ctx, MinecraftClient mc, int sw, int sh, boolean demo) {
         if (mc.player == null) return;
         long t = now();
-        var tm = Nebulax.TOTEMFX;
+        var tm = Delvia.TOTEMFX;
         if (tm.on && tm.b("flash") && t - flashAt < 600) {
             double a = (1 - (t - flashAt) / 600.0) * tm.i("power") / 14.0;
             int c = rgb(tm, "color");
@@ -1046,8 +1059,8 @@ public class Visuals {
             ctx.fillGradient(0, sh - sh / 3, sw, sh, c, argb(a, c));
         }
         lowHp(ctx, mc, sw, sh);
-        if (Nebulax.VIEW.on && Nebulax.VIEW.b("hglow") && mc.options.getPerspective().isFirstPerson())
-            Nebulax.sprite(ctx, Nebulax.GLOW, sw * 0.78f, sh * 0.85f, sh * 0.6f, argb(0.35, rgb(Nebulax.VIEW, "hcolor")));
+        if (Delvia.VIEW.on && Delvia.VIEW.b("hglow") && mc.options.getPerspective().isFirstPerson())
+            Delvia.sprite(ctx, Delvia.GLOW, sw * 0.78f, sh * 0.85f, sh * 0.6f, argb(0.35, rgb(Delvia.VIEW, "hcolor")));
         handShader(ctx, mc, sw, sh);
         if (COMBO.on) combo(ctx, mc, sw, sh, demo);
         if (TOTEMS.on) totems(ctx, mc, sw, sh, demo);
@@ -1055,7 +1068,7 @@ public class Visuals {
     }
 
     static void lowHp(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
-        var m = Nebulax.LOWHP;
+        var m = Delvia.LOWHP;
         float hp = mc.player.getHealth();
         if (!m.on || hp <= 0 || hp >= m.s("hp").val) return;
         double pulse = Math.pow(Math.abs(Math.sin(now() % 1000000 / (260.0 - m.i("power") * 14))), 3);
@@ -1071,7 +1084,7 @@ public class Visuals {
         if (!m.b("heart")) return;
         float x = (float) (sw * m.s("x").val / 100), y = (float) (sh * m.s("y").val / 100);
         heart(ctx, x, y, 20 + (float) (pulse * m.i("power")), 0xFF000000 | c);
-        Text text = Nebulax.t(String.valueOf((int) Math.ceil(hp)));
+        Text text = Delvia.t(String.valueOf((int) Math.ceil(hp)));
         ctx.drawText(mc.textRenderer, text, (int) x - mc.textRenderer.getWidth(text) / 2, (int) y - 5, 0xFFFFFFFF, true);
     }
 
@@ -1083,9 +1096,9 @@ public class Visuals {
         float left = live ? (comboEnd - t) / (float) window : 0.7f;
         int w = style == 0 ? 74 : 58, h = style == 0 ? 34 : style == 1 ? 18 : 12;
         int c = mix(rgb(COMBO, "color"), rgb(COMBO, "color2"), n / 12.0);
-        Nebulax.begin(ctx, COMBO, sw / 2 + 60, sh / 2 - 17, w, h);
-        if (style != 2) Nebulax.round(ctx, 0, 0, w, h, 6, Nebulax.bg(COMBO));
-        Text text = Nebulax.t(style == 0 ? "x" + n : n + " hits");
+        Delvia.begin(ctx, COMBO, sw / 2 + 60, sh / 2 - 17, w, h);
+        if (style != 2) Delvia.round(ctx, 0, 0, w, h, 6, Delvia.bg(COMBO));
+        Text text = Delvia.t(style == 0 ? "x" + n : n + " hits");
         float scale = style == 0 ? 2f + 0.5f * Math.max(0, 1 - (t - comboBorn) / 180f) : 1f;
         var m = ctx.getMatrices();
         m.pushMatrix();
@@ -1098,13 +1111,13 @@ public class Visuals {
         m.popMatrix();
     }
 
-    static void panel(DrawContext ctx, MinecraftClient mc, Nebulax.Mod mod, int x, int y, List<String> lines) {
+    static void panel(DrawContext ctx, MinecraftClient mc, Delvia.Mod mod, int x, int y, List<String> lines) {
         int w = 70;
-        for (String s : lines) w = Math.max(w, mc.textRenderer.getWidth(Nebulax.t(s)) + 12);
+        for (String s : lines) w = Math.max(w, mc.textRenderer.getWidth(Delvia.t(s)) + 12);
         int h = lines.size() * 11 + 6;
-        Nebulax.begin(ctx, mod, x, y, w, h);
-        Nebulax.round(ctx, 0, 0, w, h, 6, Nebulax.bg(mod));
-        for (int i = 0; i < lines.size(); i++) ctx.drawText(mc.textRenderer, Nebulax.t(lines.get(i)), 6, 4 + i * 11, 0xFFFFFFFF, false);
+        Delvia.begin(ctx, mod, x, y, w, h);
+        Delvia.round(ctx, 0, 0, w, h, 6, Delvia.bg(mod));
+        for (int i = 0; i < lines.size(); i++) ctx.drawText(mc.textRenderer, Delvia.t(lines.get(i)), 6, 4 + i * 11, 0xFFFFFFFF, false);
         ctx.getMatrices().popMatrix();
     }
 
@@ -1136,9 +1149,9 @@ public class Visuals {
         content.copyTo(items);
         var m = SHULKER;
         int w = 168, h = 60, frame = m.i("frame"), c = rgb(m, "color");
-        if (frame == 2) for (int i = 4; i > 0; i--) Nebulax.outline(ctx, x - i, y - i, w + i * 2, h + i * 2, argb(0.35 / i, c));
+        if (frame == 2) for (int i = 4; i > 0; i--) Delvia.outline(ctx, x - i, y - i, w + i * 2, h + i * 2, argb(0.35 / i, c));
         ctx.fill(x, y, x + w, y + h, argb(m.s("alpha").val / 100, 0x17161C));
-        if (frame > 0) Nebulax.outline(ctx, x, y, w, h, 0xFF000000 | c);
+        if (frame > 0) Delvia.outline(ctx, x, y, w, h, 0xFF000000 | c);
         for (int i = 0; i < 27; i++) {
             int ix = x + 4 + i % 9 * 18, iy = y + 4 + i / 9 * 18;
             ctx.drawItem(items.get(i), ix, iy);
@@ -1163,16 +1176,16 @@ public class Visuals {
 
     // ---------- reworked HUD widgets ----------
     static void armor(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
-        var m = Nebulax.ARMOR;
+        var m = Delvia.ARMOR;
         boolean flat = m.i("dir") == 1, text = m.b("pct");
         int w = flat ? 100 : 56, h = flat ? (text ? 34 : 22) : 76;
-        Nebulax.begin(ctx, m, sw / 2 + 110, sh - (flat ? 60 : 80), w, h);
-        Nebulax.round(ctx, 0, 0, w, h, 7, Nebulax.bg(m));
+        Delvia.begin(ctx, m, sw / 2 + 110, sh - (flat ? 60 : 80), w, h);
+        Delvia.round(ctx, 0, 0, w, h, 7, Delvia.bg(m));
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         for (int i = 0; i < 4; i++) {
             ItemStack s = mc.player.getEquippedStack(slots[i]);
             int x = flat ? 4 + i * 24 : 3, y = flat ? 3 : 3 + i * 18;
-            Nebulax.item(ctx, s, x, y);
+            Delvia.item(ctx, s, x, y);
             if (!text || s.isEmpty() || !s.isDamageable()) continue;
             int left = s.getMaxDamage() - s.getDamage(), pct = 100 * left / s.getMaxDamage();
             int col = 0xFF000000 | auto(m, "tone", pct > 50 ? 0x55FF55 : pct > 20 ? 0xFFFF55 : 0xFF5555);
@@ -1181,58 +1194,58 @@ public class Visuals {
                 int bw = flat ? 20 : 30;
                 ctx.fill(tx, ty + 2, tx + bw, ty + 5, 0xFF33303F);
                 ctx.fill(tx, ty + 2, tx + bw * pct / 100, ty + 5, col);
-            } else ctx.drawText(mc.textRenderer, Nebulax.t(m.i("text") == 0 ? pct + "%" : String.valueOf(left)), tx, ty, col, false);
+            } else ctx.drawText(mc.textRenderer, Delvia.t(m.i("text") == 0 ? pct + "%" : String.valueOf(left)), tx, ty, col, false);
         }
         ctx.getMatrices().popMatrix();
     }
 
-    static void frame(DrawContext ctx, Nebulax.Mod m, int w, int h) {
+    static void frame(DrawContext ctx, Delvia.Mod m, int w, int h) {
         int f = m.i("frame"), c = rgb(m, "color");
-        if (f == 2) for (int i = 3; i > 0; i--) Nebulax.outline(ctx, -i, -i, w + i * 2, h + i * 2, argb(0.35 / i, c));
-        if (f > 0) Nebulax.outline(ctx, 0, 0, w, h, 0xFF000000 | c);
+        if (f == 2) for (int i = 3; i > 0; i--) Delvia.outline(ctx, -i, -i, w + i * 2, h + i * 2, argb(0.35 / i, c));
+        if (f > 0) Delvia.outline(ctx, 0, 0, w, h, 0xFF000000 | c);
     }
 
     static void hotkeys(DrawContext ctx, MinecraftClient mc, int sw) {
-        var m = Nebulax.KEYBINDS;
+        var m = Delvia.KEYBINDS;
         boolean demo = mc.currentScreen != null, large = m.i("font") == 1;
         List<Map.Entry<String, KeyBinding>> list = new ArrayList<>();
-        for (var en : Nebulax.BINDS.entrySet()) {
+        for (var en : Delvia.BINDS.entrySet()) {
             boolean locked = false;
-            for (boolean l : Nebulax.LOCKED) locked |= l;
-            boolean active = en.getValue().isPressed() || en.getKey().equals("Free look") && Nebulax.freeLooking
-                    || en.getKey().equals("Lock slot") && Nebulax.LOCKSLOT.on && locked;
+            for (boolean l : Delvia.LOCKED) locked |= l;
+            boolean active = en.getValue().isPressed() || en.getKey().equals("Free look") && Delvia.freeLooking
+                    || en.getKey().equals("Lock slot") && Delvia.LOCKSLOT.on && locked;
             if (demo || m.i("filter") == 0 || m.i("filter") == 1 && active || m.i("filter") == 2 && !en.getValue().isUnbound())
                 list.add(en);
         }
         if (list.isEmpty()) return;
         int row = large ? 13 : 11, w = large ? 112 : 96, h = list.size() * row + 19;
-        Nebulax.begin(ctx, m, sw - w - 6, 60, w, h);
-        Nebulax.round(ctx, 0, 0, w, h, 6, Nebulax.bg(m));
-        Nebulax.header(ctx, mc, "Keybinds");
+        Delvia.begin(ctx, m, sw - w - 6, 60, w, h);
+        Delvia.round(ctx, 0, 0, w, h, 6, Delvia.bg(m));
+        Delvia.header(ctx, mc, "Keybinds");
         int y = 17;
         for (var en : list) {
             String key = en.getValue().getBoundKeyLocalizedText().getString();
             boolean down = en.getValue().isPressed();
-            Text name = large ? Text.literal(en.getKey()) : Nebulax.t(en.getKey());
-            Text bound = large ? Text.literal(key) : Nebulax.t(key);
+            Text name = large ? Text.literal(en.getKey()) : Delvia.t(en.getKey());
+            Text bound = large ? Text.literal(key) : Delvia.t(key);
             int kw = mc.textRenderer.getWidth(bound);
-            ctx.fill(3, y, 4, y + 8, down ? 0xFF7CE38B : Nebulax.PURPLE);
-            ctx.drawText(mc.textRenderer, name, 7, y, down ? 0xFFFFFFFF : Nebulax.GREY, false);
+            ctx.fill(3, y, 4, y + 8, down ? 0xFF7CE38B : Delvia.ACCENT);
+            ctx.drawText(mc.textRenderer, name, 7, y, down ? 0xFFFFFFFF : Delvia.GREY, false);
             ctx.drawText(mc.textRenderer, bound, w - kw - 6, y, 0xFFFFFFFF, false);
             y += row;
         }
         ctx.getMatrices().popMatrix();
     }
 
-    static String pickText(Nebulax.Pick p) {
+    static String pickText(Delvia.Pick p) {
         String name = p.item.getName().getString();
-        int f = Nebulax.PICKUPS.i("format");
+        int f = Delvia.PICKUPS.i("format");
         return f == 0 ? "+" + p.count + " " + name : f == 1 ? name + " x" + p.count : "+" + p.count;
     }
 
     // ---------- predictions and arrow tags ----------
     static void predictSegment(DrawContext ctx, float[] a, float[] b, int col, int i, int size) {
-        var m = Nebulax.PREDICT;
+        var m = Delvia.PREDICT;
         int c = m.b("grad") && col != 0xFFFF5555 ? 0xFF000000 | mix(col, rgb(m, "color2"), i / (double) size) : col;
         if (m.b("glow")) thick(ctx, a, b, (c & 0xFFFFFF) | 0x40000000, m.i("width") * 3);
         thick(ctx, a, b, c, m.i("width"));
@@ -1247,7 +1260,7 @@ public class Visuals {
     static final int GRID = 15;
 
     static String pixels() {
-        String s = Nebulax.saved.getProperty("xhair", "");
+        String s = Delvia.saved.getProperty("xhair", "");
         if (s.length() == GRID * GRID) return s;
         StringBuilder b = new StringBuilder();
         for (int y = 0; y < GRID; y++) for (int x = 0; x < GRID; x++)
@@ -1302,12 +1315,12 @@ public class Visuals {
             int c = cell(), x = gx(), y = gy(), bottom = y + GRID * c + 8;
             for (int i = 0; i < data.length; i++) {
                 int px = x + i % GRID * c, py = y + i / GRID * c;
-                ctx.fill(px, py, px + c - 1, py + c - 1, data[i] == '1' ? Nebulax.PURPLE : i == 112 ? 0xFF55506A : 0xFF25202F);
+                ctx.fill(px, py, px + c - 1, py + c - 1, data[i] == '1' ? Delvia.ACCENT : i == 112 ? 0xFF55506A : 0xFF25202F);
             }
-            ctx.fill(width / 2 - 62, bottom, width / 2 - 4, bottom + 16, Nebulax.CARD_ON);
-            ctx.fill(width / 2 + 4, bottom, width / 2 + 62, bottom + 16, Nebulax.SW_ON);
-            ctx.drawText(textRenderer, Nebulax.t("Clear"), width / 2 - 45, bottom + 4, 0xFFFFFFFF, false);
-            ctx.drawText(textRenderer, Nebulax.t("Done"), width / 2 + 22, bottom + 4, 0xFFFFFFFF, false);
+            ctx.fill(width / 2 - 62, bottom, width / 2 - 4, bottom + 16, Delvia.CARD_ON);
+            ctx.fill(width / 2 + 4, bottom, width / 2 + 62, bottom + 16, Delvia.SW_ON);
+            ctx.drawText(textRenderer, Delvia.t("Clear"), width / 2 - 45, bottom + 4, 0xFFFFFFFF, false);
+            ctx.drawText(textRenderer, Delvia.t("Done"), width / 2 + 22, bottom + 4, 0xFFFFFFFF, false);
         }
 
         private int index(double mx, double my) {
@@ -1340,8 +1353,8 @@ public class Visuals {
 
         @Override
         public void removed() {
-            Nebulax.saved.setProperty("xhair", new String(data));
-            Nebulax.save();
+            Delvia.saved.setProperty("xhair", new String(data));
+            Delvia.save();
         }
 
         @Override

@@ -1,4 +1,4 @@
-package nebulax;
+package delvia;
 
 import net.minecraft.client.texture.NativeImageBackedTexture;
 
