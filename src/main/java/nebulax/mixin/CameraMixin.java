@@ -1,6 +1,6 @@
-package nebulax.mixin;
+package delvia.mixin;
 
-import nebulax.Nebulax;
+import delvia.Delvia;
 import net.minecraft.client.render.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,17 +15,17 @@ public abstract class CameraMixin {
     @Shadow private float pitch;
 
     @Inject(method = "update", at = @At("TAIL"))
-    private void nebulax$capture(CallbackInfo ci) {
-        Nebulax.camPos = pos;
-        Nebulax.camYaw = yaw;
-        Nebulax.camPitch = pitch;
+    private void delvia$capture(CallbackInfo ci) {
+        Delvia.camPos = pos;
+        Delvia.camYaw = yaw;
+        Delvia.camPitch = pitch;
     }
 
     @Shadow protected abstract void setRotation(float yaw, float pitch);
 
     @Inject(method = "update", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/render/Camera;setPos(DDD)V", shift = At.Shift.AFTER))
-    private void nebulax$freeLook(CallbackInfo ci) {
-        if (Nebulax.freeLooking) setRotation(Nebulax.freeYaw, Nebulax.freePitch);
+    private void delvia$freeLook(CallbackInfo ci) {
+        if (Delvia.freeLooking) setRotation(Delvia.freeYaw, Delvia.freePitch);
     }
 }

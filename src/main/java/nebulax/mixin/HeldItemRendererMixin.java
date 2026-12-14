@@ -1,4 +1,4 @@
-package nebulax.mixin;
+package delvia.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.render.item.HeldItemRenderer;
@@ -14,12 +14,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HeldItemRendererMixin {
     // the third float argument of the method is swingProgress
     @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), ordinal = 2, argsOnly = true, require = 0)
-    private float nebulax$begin(float swing, @Local(argsOnly = true) MatrixStack matrices, @Local(argsOnly = true) Hand hand) {
-        return nebulax.Visuals.hand(matrices, hand, swing);
+    private float delvia$begin(float swing, @Local(argsOnly = true) MatrixStack matrices, @Local(argsOnly = true) Hand hand) {
+        return delvia.Visuals.hand(matrices, hand, swing);
     }
 
     @Inject(method = "renderFirstPersonItem", at = @At("RETURN"), require = 0)
-    private void nebulax$end(CallbackInfo ci, @Local(argsOnly = true) MatrixStack matrices) {
-        nebulax.Visuals.handEnd(matrices);
+    private void delvia$end(CallbackInfo ci, @Local(argsOnly = true) MatrixStack matrices) {
+        delvia.Visuals.handEnd(matrices);
     }
 }

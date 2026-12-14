@@ -1,4 +1,4 @@
-package nebulax.mixin;
+package delvia.mixin;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
@@ -12,10 +12,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientPlayNetworkHandler.class)
 public class TotemMixin {
     @Inject(method = "onEntityStatus", at = @At("TAIL"))
-    private void nebulax$totem(EntityStatusS2CPacket packet, CallbackInfo ci) {
+    private void delvia$totem(EntityStatusS2CPacket packet, CallbackInfo ci) {
         var world = MinecraftClient.getInstance().world;
         if (world == null || packet.getStatus() != 35) return;   // 35 = totem used
         Entity e = packet.getEntity(world);
-        if (e != null) nebulax.Visuals.totem(e);
+        if (e != null) delvia.Visuals.totem(e);
     }
 }

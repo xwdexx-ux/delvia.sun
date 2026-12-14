@@ -1,4 +1,4 @@
-package nebulax.mixin;
+package delvia.mixin;
 
 import net.minecraft.client.render.entity.ItemEntityRenderer;
 import net.minecraft.client.render.entity.state.ItemEntityRenderState;
@@ -15,19 +15,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ItemEntityRendererMixin {
     @Inject(method = "updateRenderState(Lnet/minecraft/entity/ItemEntity;Lnet/minecraft/client/render/entity/state/ItemEntityRenderState;F)V",
             at = @At("TAIL"), require = 0)
-    private void nebulax$state(ItemEntity entity, ItemEntityRenderState state, float tickProgress, CallbackInfo ci) {
-        nebulax.Visuals.itemState(entity, state);
+    private void delvia$state(ItemEntity entity, ItemEntityRenderState state, float tickProgress, CallbackInfo ci) {
+        delvia.Visuals.itemState(entity, state);
     }
 
     @Redirect(method = "render", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/util/math/MatrixStack;translate(FFF)V"))
-    private void nebulax$translate(MatrixStack m, float x, float y, float z, ItemEntityRenderState state) {
-        nebulax.Visuals.itemTranslate(m, x, y, z, state);
+    private void delvia$translate(MatrixStack m, float x, float y, float z, ItemEntityRenderState state) {
+        delvia.Visuals.itemTranslate(m, x, y, z, state);
     }
 
     @Redirect(method = "render", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/util/math/MatrixStack;multiply(Lorg/joml/Quaternionfc;)V"))
-    private void nebulax$rotate(MatrixStack m, Quaternionfc q, ItemEntityRenderState state) {
-        nebulax.Visuals.itemRotate(m, q, state);
+    private void delvia$rotate(MatrixStack m, Quaternionfc q, ItemEntityRenderState state) {
+        delvia.Visuals.itemRotate(m, q, state);
     }
 }

@@ -1,4 +1,4 @@
-package nebulax.mixin;
+package delvia.mixin;
 
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.texture.NativeImageBackedTexture;
@@ -14,7 +14,7 @@ public class OverlayTextureMixin {
     @Shadow @Final private NativeImageBackedTexture texture;
 
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void nebulax$keep(CallbackInfo ci) {
-        nebulax.OverlayHolder.texture = texture;
+    private void delvia$keep(CallbackInfo ci) {
+        delvia.OverlayHolder.texture = texture;
     }
 }

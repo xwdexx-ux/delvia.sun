@@ -1,6 +1,6 @@
-package nebulax.mixin;
+package delvia.mixin;
 
-import nebulax.Nebulax;
+import delvia.Delvia;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.item.ItemStack;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(DrawContext.class)
 public class DrawContextMixin {
     @Inject(method = "drawStackOverlay(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/item/ItemStack;IILjava/lang/String;)V", at = @At("TAIL"), require = 0)
-    private void nebulax$cooldown(TextRenderer tr, ItemStack s, int x, int y, String label, CallbackInfo ci) {
-        Nebulax.itemCooldown((DrawContext) (Object) this, s, x, y);
+    private void delvia$cooldown(TextRenderer tr, ItemStack s, int x, int y, String label, CallbackInfo ci) {
+        Delvia.itemCooldown((DrawContext) (Object) this, s, x, y);
     }
 }
