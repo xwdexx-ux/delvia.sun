@@ -7,7 +7,7 @@ repositories {
 // newest release of a Modrinth mod for Fabric 1.21.11
 def latest(String slug) {
     def url = "https://api.modrinth.com/v2/project/${slug}/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D"
-    def list = new groovy.json.JsonSlurper().parseText(new URL(url).getText(requestProperties: ['User-Agent': 'nebulax.pro']))
+    def list = new groovy.json.JsonSlurper().parseText(new URL(url).getText(requestProperties: ['User-Agent': 'delvia.sun']))
     def v = list.find { it.version_type == 'release' } ?: list[0]
     if (v == null) throw new GradleException("No 1.21.11 version of ${slug}")
     return v.id
@@ -20,7 +20,7 @@ dependencies {
     // MP3 decoder for custom sounds, packed inside the jar
     implementation 'javazoom:jlayer:1.0.1'
     include 'javazoom:jlayer:1.0.1'
-    // optimization mods are packed inside the Nebulax jar
+    // optimization mods are packed inside the Delvia jar
     include 'maven.modrinth:AANobbMI:UddlN6L4' // Sodium 0.8.7
     ['sodium-extra', 'lithium', 'immediatelyfast', 'ferrite-core'].each { slug ->
         include "maven.modrinth:${slug}:${latest(slug)}"
@@ -29,24 +29,36 @@ dependencies {
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
-// font and smooth textures are put into the jar here, so no binary files are needed in resources
+// font and smooth textures are generated into the jar here, so no binary files are needed in resources
 processResources {
     doLast {
-        def base = new File(destinationDir, 'assets/nebulax')
+        def base = new File(destinationDir, 'assets/delvia')
         def font = new File(base, 'font')
         def gui = new File(base, 'textures/gui')
         font.mkdirs()
         gui.mkdirs()
+        def srcFont = rootProject.file('opensans.ttf')
         def ttf = new File(font, 'opensans.ttf')
         if (!ttf.exists()) {
-            def src = rootProject.file('opensans.ttf')
-            if (!src.exists()) throw new GradleException('opensans.ttf is missing in the repository root')
-            ttf.bytes = src.bytes
+            if (!srcFont.exists()) throw new GradleException('opensans.ttf is missing in the repository root')
+            ttf.bytes = srcFont.bytes
         }
+        // UI text: compact size, always rasterised at 4x or more so it stays smooth when a widget is scaled down
         def mcf = new File(destinationDir, 'assets/minecraft/font')
         mcf.mkdirs()
-        new File(mcf, 'default.json').text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":9,"oversample":4}]}'
-        (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"nebulax:opensans.ttf","size":8,"oversample":' + o + '},{"type":"reference","id":"minecraft:default"}]}' }
+        new File(mcf, 'default.json').text = '{"providers":[{"type":"ttf","file":"delvia:opensans.ttf","size":8.5,"oversample":4}]}'
+        (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"delvia:opensans.ttf","size":7.5,"oversample":' + Math.max(o, 4) + '},{"type":"reference","id":"minecraft:default"}]}' }
+
+        def hints = { java.awt.Graphics2D g ->
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS, java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+        }
+        def blurMeta = { File f -> new File(f.parentFile, f.name + '.mcmeta').text = '{"texture":{"blur":true,"clamp":true}}' }
+
+        // soft round masks used by every rounded panel and glow
         ['circle', 'glow'].each { name ->
             def img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             for (int x = 0; x < 64; x++) for (int y = 0; y < 64; y++) {
@@ -54,25 +66,83 @@ processResources {
                 double a = name == 'circle' ? Math.max(0d, Math.min(1d, 32 - d)) : Math.pow(Math.max(0d, 1 - d / 32), 1.6d)
                 img.setRGB(x, y, (((int) (a * 255)) << 24) | 0xFFFFFF)
             }
-            javax.imageio.ImageIO.write(img, 'png', new File(gui, name + '.png'))
-            new File(gui, name + '.png.mcmeta').text = '{"texture":{"blur":true,"clamp":true}}'
+            def f = new File(gui, name + '.png')
+            javax.imageio.ImageIO.write(img, 'png', f)
+            blurMeta(f)
         }
-        def logoImg = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-        def g2 = logoImg.createGraphics()
-        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
-        g2.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE)
-        g2.setColor(java.awt.Color.WHITE)
-        g2.translate(32d, 32d); g2.scale(0.079d, 0.079d); g2.translate(-610d, -593d)
-        [[505, 540, 499, 207, 516, 867], [710, 660, 705, 365, 712, 980]].each { c ->
-            def p = new java.awt.geom.Path2D.Double()
-            p.moveTo(c[2], c[3]); p.quadTo(c[0], c[1], c[0] + 115, c[1]); p.quadTo(c[0], c[1], c[4], c[5])
-            p.quadTo(c[0], c[1], c[0] - 115, c[1]); p.quadTo(c[0], c[1], c[2], c[3]); p.closePath()
-            g2.fill(p); g2.setStroke(new java.awt.BasicStroke(18f)); g2.draw(p)
+
+        // Orbital Sun: softly glowing golden sphere, one thin light orbit ring and a small sparkle.
+        // The back half of the ring passes behind the sphere, the front half in front of it.
+        int S = 256
+        def sun = new java.awt.image.BufferedImage(S, S, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def g = sun.createGraphics()
+        hints(g)
+        double cx = S / 2d, cy = S / 2d, R = 54d
+        def ringAt = new java.awt.geom.AffineTransform()
+        ringAt.rotate(Math.toRadians(-24d), cx, cy)
+        def arc = { double start ->
+            def a = new java.awt.geom.Arc2D.Double(cx - 104d, cy - 29d, 208d, 58d, start, 180d, java.awt.geom.Arc2D.OPEN)
+            return ringAt.createTransformedShape(a)
         }
-        g2.setStroke(new java.awt.BasicStroke(26f))
-        g2.draw(new java.awt.geom.Ellipse2D.Double(295, 540, 630, 130))
-        g2.dispose()
-        javax.imageio.ImageIO.write(logoImg, 'png', new File(gui, 'logo.png'))
-        new File(gui, 'logo.png.mcmeta').text = '{"texture":{"blur":true,"clamp":true}}'
+        // soft glow
+        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Double(cx, cy), 104f,
+                [0f, 0.55f, 1f] as float[],
+                [new java.awt.Color(255, 176, 58, 128), new java.awt.Color(255, 154, 60, 36), new java.awt.Color(255, 154, 60, 0)] as java.awt.Color[]))
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx - 104, cy - 104, 208, 208))
+        // back half of the ring (upper arc)
+        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.40f))
+        g.setColor(new java.awt.Color(255, 244, 220))
+        g.setStroke(new java.awt.BasicStroke(2.6f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
+        g.draw(arc(0d))
+        g.setComposite(java.awt.AlphaComposite.SrcOver)
+        // the sphere: bright cream core fading to amber
+        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Double(cx, cy), (float) (R * 1.2d),
+                new java.awt.geom.Point2D.Double(cx - 6, cy - 9),
+                [0f, 0.5f, 1f] as float[],
+                [new java.awt.Color(255, 246, 210), new java.awt.Color(255, 214, 110), new java.awt.Color(255, 176, 58)] as java.awt.Color[],
+                java.awt.MultipleGradientPaint.CycleMethod.NO_CYCLE))
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx - R, cy - R, 2 * R, 2 * R))
+        // front half of the ring (lower arc)
+        g.setColor(new java.awt.Color(255, 247, 230))
+        g.setStroke(new java.awt.BasicStroke(3.4f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
+        g.draw(arc(180d))
+        // four-point sparkle
+        def sp = new java.awt.geom.Path2D.Double()
+        sp.moveTo(196, 50); sp.quadTo(198, 64, 212, 66); sp.quadTo(198, 68, 196, 82); sp.quadTo(194, 68, 180, 66); sp.quadTo(194, 64, 196, 50); sp.closePath()
+        g.setColor(new java.awt.Color(255, 242, 200))
+        g.fill(sp)
+        g.dispose()
+        def logoFile = new File(gui, 'logo.png')
+        javax.imageio.ImageIO.write(sun, 'png', logoFile)
+        blurMeta(logoFile)
+
+        // "delvia.sun" wordmark for the loading screen (drawn from the bundled font, so it is smooth before the font reload finishes)
+        def word = new java.awt.image.BufferedImage(512, 128, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def wg = word.createGraphics()
+        hints(wg)
+        java.awt.Font wf
+        try { wf = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, srcFont).deriveFont(java.awt.Font.PLAIN, 76f) }
+        catch (Throwable t) { wf = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 76) }
+        def frc = wg.getFontRenderContext()
+        double tracking = 3d
+        def parts = [['delvia', new java.awt.Color(255, 246, 232)], ['.sun', new java.awt.Color(255, 176, 58)]]
+        double total = 0
+        parts.each { p -> p[0].each { ch -> total += wf.createGlyphVector(frc, ch as String).getLogicalBounds().width + tracking } }
+        total -= tracking
+        double px = (512 - total) / 2d
+        parts.each { p ->
+            wg.setColor(p[1])
+            p[0].each { ch ->
+                def gv = wf.createGlyphVector(frc, ch as String)
+                def shape = gv.getOutline((float) px, 86f)
+                wg.fill(shape)
+                wg.setStroke(new java.awt.BasicStroke(1.3f)); wg.draw(shape)
+                px += gv.getLogicalBounds().width + tracking
+            }
+        }
+        wg.dispose()
+        def wordFile = new File(gui, 'wordmark.png')
+        javax.imageio.ImageIO.write(word, 'png', wordFile)
+        blurMeta(wordFile)
     }
 }
