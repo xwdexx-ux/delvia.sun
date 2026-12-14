@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "delvia.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CameraMixin",
+    "DrawContextMixin",
+    "HeldItemRendererMixin",
+    "SplashOverlayMixin",
+    "InGameOverlayMixin",
+    "InGameHudMixin",
+    "HeartTypeMixin",
+    "EntityMixin",
+    "GameRendererMixin",
+    "OverlayTextureMixin",
+    "EquipmentRendererMixin",
+    "HandledScreenAccessor",
+    "TotemMixin",
+    "ItemEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
