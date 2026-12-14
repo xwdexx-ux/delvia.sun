@@ -14,9 +14,10 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.2.0' }
-      - run: if [ -f nebulax-update.zip ]; then unzip -o nebulax-update.zip; fi
       - run: gradle build
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ github.run_number }}" $(ls build/libs/*.jar | grep -v sources) --title "Nebulax ${{ github.run_number }}" --notes "Автосборка" --latest
+        run: |
+          VER=$(grep -oP "^version = '\K[^']+" build.gradle)
+          gh release create "v${{ github.run_number }}" $(ls build/libs/*.jar | grep -v sources) --title "Delvia ${VER%%+*}" --notes "Delvia ${VER} (сборка ${{ github.run_number }})" --latest
