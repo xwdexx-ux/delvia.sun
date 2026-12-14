@@ -642,7 +642,7 @@ public class Extras {
         ctx.drawText(mc.textRenderer, Delvia.t(a), 6, 5, Delvia.WHITE, false);
         ctx.drawText(mc.textRenderer, Delvia.t(b), 6, 16, ready ? 0xFF55FF55 : Delvia.GREY, false);
         Delvia.round(ctx, 6, 30, w - 12, 4, 2, 0xFF33303F);
-        Delvia.round(ctx, 6, 30, Math.max(4, Math.round((w - 12) * Math.min(1f, cd))), 4, 2, ready ? 0xFF55FF55 : Delvia.PURPLE);
+        Delvia.round(ctx, 6, 30, Math.max(4, Math.round((w - 12) * Math.min(1f, cd))), 4, 2, ready ? 0xFF55FF55 : Delvia.ACCENT);
         ctx.getMatrices().popMatrix();
     }
 
