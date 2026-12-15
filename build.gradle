@@ -43,11 +43,9 @@ processResources {
             if (!srcFont.exists()) throw new GradleException('opensans.ttf is missing in the repository root')
             ttf.bytes = srcFont.bytes
         }
-        // UI text: compact size, always rasterised at 4x or more so it stays smooth when a widget is scaled down
-        def mcf = new File(destinationDir, 'assets/minecraft/font')
-        mcf.mkdirs()
-        new File(mcf, 'default.json').text = '{"providers":[{"type":"ttf","file":"delvia:opensans.ttf","size":8.5,"oversample":4}]}'
-        (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"delvia:opensans.ttf","size":7.5,"oversample":' + Math.max(o, 4) + '},{"type":"reference","id":"minecraft:default"}]}' }
+        // Delvia UI text only (HUD, menus): small Open Sans, always rasterised at 8x so it stays smooth when scaled down.
+        // The vanilla Minecraft font (chat, nicknames, vanilla screens) is NOT overridden.
+        (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"delvia:opensans.ttf","size":7.0,"oversample":8},{"type":"reference","id":"minecraft:default"}]}' }
 
         def hints = { java.awt.Graphics2D g ->
             g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
