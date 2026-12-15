@@ -12,7 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"))
     private void delvia$fov(Camera camera, float tickProgress, boolean changingFov, CallbackInfoReturnable<Float> cir) {
-        if (changingFov) Delvia.camFov = cir.getReturnValue();
+        if (changingFov) {
+            Delvia.camFov = cir.getReturnValue();
+            float z = Delvia.zoomFov(cir.getReturnValue());
+            if (z != cir.getReturnValue()) cir.setReturnValue(z);
+        }
     }
 
     @org.spongepowered.asm.mixin.injection.Inject(method = "getBasicProjectionMatrix", at = @org.spongepowered.asm.mixin.injection.At("RETURN"), require = 0)
