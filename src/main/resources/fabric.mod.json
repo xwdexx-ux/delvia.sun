@@ -16,6 +16,7 @@
     "fabric-api": "*"
   },
   "mixins": [
-    "delvia.mixins.json"
+    "delvia.mixins.json",
+    "delvia.badge.mixins.json"
   ]
 }
