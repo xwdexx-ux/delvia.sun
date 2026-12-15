@@ -6,7 +6,8 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "delvia.Delvia"
+      "delvia.Delvia",
+      "delvia.Cosmetics"
     ]
   },
   "depends": {
