@@ -238,8 +238,8 @@ public class Delvia implements ClientModInitializer {
         return Math.max(4, Math.min(8, (int) (g * hudScale() * scale + 0.5f)));
     }
     public static Style ui() {
-        int o = inHud ? Math.max(4, pix) : Math.max(4, Math.min(8, (int) MinecraftClient.getInstance().getWindow().getScaleFactor()));
-        return FONTS.computeIfAbsent(o, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui" + k))));
+        // always the same 8x oversampled face: text width measured for a box equals the width that is drawn
+        return FONTS.computeIfAbsent(8, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui8"))));
     }
     static final Style UI_OLD = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui")));
     static boolean ruLang = false;
@@ -348,7 +348,7 @@ public class Delvia implements ClientModInitializer {
         RU.put("Trails", "Трейлы");
         RU.put("Free Look", "Фри лук");
         RU.put("HUD", "HUD");
-        RU.put("Optimization", "Оптимизация");
+        RU.put("Optimization", "Оптимизация"); RU.put("Main hand", "Основная рука"); RU.put("Off hand", "Вторая рука");
     }
     static String tr(String s) { return ruLang ? RU.getOrDefault(s, s) : s; }
     static Text t(String s) { return Text.literal(tr(s)).setStyle(ui()); }
@@ -383,7 +383,7 @@ public class Delvia implements ClientModInitializer {
     static boolean softRound;   // true only while drawing the watermark (it stays rounded)
 
     static void round(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
-        r = Math.min(r, Math.min(w, h) / 2);
+        r = Math.min(Math.min(r, 2), Math.min(w, h) / 2);   // squared look: only the very corners are softened
         if (r < 1) { ctx.fill(x, y, x + w, y + h, color); return; }
         corner(ctx, x, y, r, 0, 0, color);
         corner(ctx, x + w - r, y, r, 32, 0, color);
@@ -450,7 +450,6 @@ public class Delvia implements ClientModInitializer {
         MODS.removeIf(x -> { if (!gone.contains(x.id)) return false; x.on = false; return true; });
         Visuals.init();
         FakePlayer.init();
-        Commands.init();
         load();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Delvia: Menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CAT));
@@ -474,14 +473,7 @@ public class Delvia implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed()) client.setScreen(new Editor());
-            var fov = client.options.getFov();
-            if (zoom.isPressed() && client.currentScreen == null) {
-                if (oldFov < 0) oldFov = fov.getValue();
-                fov.setValue(30);
-            } else if (oldFov >= 0) {
-                fov.setValue(oldFov);
-                oldFov = -1;
-            }
+            zoomHeld = zoom.isPressed() && client.currentScreen == null;
             tickFreeLook(client, freeKey.isPressed());
             tickOptimize(client);
             tickPickups(client);
@@ -493,6 +485,7 @@ public class Delvia implements ClientModInitializer {
             FakePlayer.tick(client);
             Visuals.tick(client);
         });
+        ClientLifecycleEvents.CLIENT_STARTED.register(Delvia::hookScroll);
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> {
             flushSave(true);
             if (oldFov >= 0) c.options.getFov().setValue(oldFov);
@@ -505,23 +498,37 @@ public class Delvia implements ClientModInitializer {
             if (!(screen instanceof ChatScreen)) return;
             ScreenMouseEvents.allowMouseClick(screen).register((sc, click) -> {
                 Mod m = at(click.x(), click.y());
-                if (click.button() != 0 || m == null) return true;
-                grabbed = m;
-                grabX = click.x() - m.box[0];
-                grabY = click.y() - m.box[1];
-                return false;
+                if (click.button() == 0 && m != null) {
+                    grabbed = m;
+                    grabX = click.x() - m.box[0];
+                    grabY = click.y() - m.box[1];
+                    return false;
+                }
+                int reg = handRegion(sc, click.x(), click.y());
+                if (reg != 0 && (click.button() == 0 || click.button() == 1)) {
+                    VIEW.on = true;
+                    handSide = reg; handBtn = click.button(); handX = click.x(); handY = click.y();
+                    return false;
+                }
+                return true;
             });
             ScreenEvents.afterRender(screen).register((sc, ctx, mx, my, delta) -> {
+                handHint(sc, ctx, mx, my);
+                if (handSide != 0) {
+                    moveHand(sc, handSide == 1, handBtn, mx - handX, my - handY);
+                    handX = mx; handY = my;
+                }
                 if (grabbed == null) return;
                 grabbed.ox = (int) (mx - grabX) - grabbed.bx;
                 grabbed.oy = (int) (my - grabY) - grabbed.by;
             });
             ScreenMouseEvents.allowMouseRelease(screen).register((sc, click) -> {
+                if (handSide != 0) { handSide = 0; save(); return false; }
                 if (grabbed == null) return true;
                 drop();
                 return false;
             });
-            ScreenEvents.remove(screen).register(sc -> drop());
+            ScreenEvents.remove(screen).register(sc -> { drop(); if (handSide != 0) { handSide = 0; save(); } });
         });
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClient() && entity instanceof LivingEntity le) {
@@ -558,6 +565,29 @@ public class Delvia implements ClientModInitializer {
                 original.render(ctx, tick);
             }
         });
+    }
+
+    // ---------- zoom: hold the key, scroll the wheel to zoom in / out ----------
+    static boolean zoomHeld;
+    static float zoomLevel = 0.4f, zoomCur = 1f;   // share of the normal field of view
+
+    static void hookScroll(MinecraftClient c) {
+        final org.lwjgl.glfw.GLFWScrollCallback[] prev = new org.lwjgl.glfw.GLFWScrollCallback[1];
+        prev[0] = GLFW.glfwSetScrollCallback(c.getWindow().getHandle(), (win, dx, dy) -> {
+            if (zoomHeld && c.currentScreen == null) {
+                zoomLevel = Math.max(0.03f, Math.min(1f, zoomLevel * (float) Math.pow(0.86, dy)));
+                return;
+            }
+            if (prev[0] != null) prev[0].invoke(win, dx, dy);
+        });
+    }
+
+    // called from the field-of-view hook once per frame; returns the fov to use
+    public static float zoomFov(float base) {
+        float to = zoomHeld ? zoomLevel : 1f;
+        zoomCur += (to - zoomCur) * step(0.35f);
+        if (Math.abs(to - zoomCur) < 0.002f) zoomCur = to;
+        return zoomCur >= 0.999f ? base : Math.max(1f, base * zoomCur);
     }
 
     // Applies FPS settings while the switch is on and restores the old ones when it is off
@@ -699,7 +729,7 @@ public class Delvia implements ClientModInitializer {
     // dark-mirror glass plate: thin light border, translucent body, top sheen, warm glow on hover
     static void glass(DrawContext ctx, int x, int y, int w, int h, int r, float hv) {
         int border = net.minecraft.util.math.ColorHelper.lerp(hv, 0x30FFFFFF, 0xB0FFB03A);
-        int body = net.minecraft.util.math.ColorHelper.lerp(hv, 0xC0150F20, 0xD82B2033);
+        int body = net.minecraft.util.math.ColorHelper.lerp(hv, 0xEE150F20, 0xF42B2033);
         round(ctx, x, y, w, h, r, border);
         round(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), body);
         if (w > 2 * r + 2) ctx.fillGradient(x + r, y + 1, x + w - r, y + 1 + Math.max(2, h / 2 - 1), 0x16FFFFFF, 0x00FFFFFF);
@@ -842,9 +872,8 @@ public class Delvia implements ClientModInitializer {
     static final float HUD_SCALE = 0.8f;
 
     static void begin(DrawContext ctx, Mod m, int x, int y, int w, int h) {
-        float gs = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
-        float sc = pixels(1f) / gs * (m.movable ? m.scale : 1f);
-        pix = Math.max(4, Math.min(8, Math.round(gs * sc)));
+        float sc = hudScale() * (m.movable ? m.scale : 1f);
+        pix = 8;
         int ox = m.movable ? m.ox : 0, oy = m.movable ? m.oy : 0;
         int sw = Math.round(w * sc), sh = Math.round(h * sc);
         m.bx = x;
@@ -879,7 +908,7 @@ public class Delvia implements ClientModInitializer {
         boolean demo = mc.currentScreen instanceof Editor || mc.currentScreen instanceof ChatScreen;
         for (Mod m : MODS) { Arrays.fill(m.box, 0); Arrays.fill(m.xb, 0); Arrays.fill(m.hb, 0); }
         inHud = true;
-        pix = pixels(1f);
+        pix = 8;
         Visuals.world(ctx, mc, sw, sh);
         effects(ctx, mc, sw, sh);
         extraHud(ctx, mc, sw, sh);
@@ -910,35 +939,45 @@ public class Delvia implements ClientModInitializer {
         inHud = false;
     }
 
+    // widths of the ping / fps slots only ever grow, so the plate never changes size while numbers tick
+    static int wmMs = 0, wmFps = 0;
+
     static void watermark(DrawContext ctx, MinecraftClient mc, int sw) {
         PlayerListEntry entry = mc.getNetworkHandler() == null ? null
                 : mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
         String brand = "delvia.sun", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
         var tr = mc.textRenderer;
-        int bwid = tr.getWidth(t(brand)), msW = tr.getWidth(t(ms)), fpsW = tr.getWidth(t(fps));
-        int w = bwid + msW + fpsW + 44, h = 18, r = 9;
+        int bwid = tr.getWidth(t(brand));
+        wmMs = Math.max(wmMs, Math.max(tr.getWidth(t("000 ms")), tr.getWidth(t(ms))));
+        wmFps = Math.max(wmFps, Math.max(tr.getWidth(t("000 FPS")), tr.getWidth(t(fps))));
+        int w = 24 + bwid + 8 + wmMs + 8 + wmFps, h = 14, r = 2;
         boolean mir = WATERMARK.b("mirror");
         begin(ctx, WATERMARK, (sw - w) / 2, 4, w, h);
-        softRound = true;
         int a = (int) WATERMARK.s("alpha").val * 255 / 100;
-        // glass: light border, translucent body, top sheen, soft reflection under the plate
-        float br = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 900.0);
-        round(ctx, 0, 0, w, h, r, 0x50FFD9A0);
-        round(ctx, 1, 1, w - 2, h - 2, r - 1, ((a * 6 / 10) << 24) | 0x1E1626);
-        ctx.fill(r, 0, w - r, 1, ((0x50 + (int) (0x50 * br)) << 24) | 0xFFB03A);
-        ctx.fillGradient(r, 1, w - r, h / 2, 0x44FFFFFF, 0x0AFFFFFF);
-        int sheen = (int) (System.currentTimeMillis() / 18 % (w + 40)) - 20;
-        ctx.fill(Math.max(r, sheen), 2, Math.max(r, Math.min(w - r, sheen + 10)), h - 2, 0x14FFFFFF);
-        ctx.fill(r, h - 3, w - r, h - 2, ((0x30 + (int) (0x28 * br)) << 24) | 0xFFB03A);
-        ctx.fillGradient(r, h + 1, w - r, h + 5, ((0x14 + (int) (0x24 * br)) << 24) | 0xFFB03A, 0x00FFB03A);
-        int icon = mir ? w - 10 : 10;
-        round(ctx, icon - 7, 2, 14, 14, 7, 0x30FFB03A);
-        logo(ctx, icon, 4);
-        int bx = mir ? w - 22 - bwid : 21, mx = mir ? 14 + fpsW : 29 + bwid, fx = mir ? 7 : 37 + bwid + msW;
-        ctx.drawText(tr, t(brand), bx, 5, WHITE, false);
-        ctx.drawText(tr, t(ms), mx, 5, 0xFFC4C2D2, false);
-        ctx.drawText(tr, t(fps), fx, 5, 0xFFC4C2D2, false);
-        softRound = false;
+        long now = System.currentTimeMillis();
+        float br = 0.5f + 0.5f * (float) Math.sin(now / 1800.0);          // slow breathing of the edge light
+        round(ctx, 0, 0, w, h, r, 0x48FFD9A0);
+        round(ctx, 1, 1, w - 2, h - 2, r, ((a * 6 / 10) << 24) | 0x1E1626);
+        ctx.fill(r, 0, w - r, 1, ((0x40 + (int) (0x40 * br)) << 24) | 0xFFB03A);
+        ctx.fillGradient(1, 1, w - 1, h / 2, 0x26FFFFFF, 0x04FFFFFF);
+        // sheen: a wide soft band that glides across once every ~9 s (eased, no hard edges)
+        double ph = (now % 9000L) / 9000.0, e = ph * ph * (3 - 2 * ph);
+        int half = Math.max(10, w / 4), cx = (int) (-half + e * (w + 2 * half));
+        for (int x = Math.max(1, cx - half); x < Math.min(w - 1, cx + half); x++) {
+            double d = 1.0 - Math.abs(x - cx) / (double) half;
+            int al = (int) (0x1E * d * d);
+            if (al > 0) ctx.fill(x, 1, x + 1, h - 1, (al << 24) | 0xFFFFFF);
+        }
+        ctx.fill(r, h - 2, w - r, h - 1, ((0x20 + (int) (0x20 * br)) << 24) | 0xFFB03A);
+        int icon = mir ? w - 9 : 9;
+        sun(ctx, icon, h / 2f, 9);
+        int ty = (h - 8) / 2;
+        int bx = mir ? 6 : 18;
+        int mx = bx + bwid + 8;
+        int fx = mx + wmMs + 8;
+        ctx.drawText(tr, t(brand), bx, ty, WHITE, false);
+        ctx.drawText(tr, t(ms), mx, ty, 0xFFC4C2D2, false);
+        ctx.drawText(tr, t(fps), fx, ty, 0xFFC4C2D2, false);
         ctx.getMatrices().popMatrix();
     }
 
@@ -1021,13 +1060,13 @@ public class Delvia implements ClientModInitializer {
         if (tg == null && !demo) return;
         String name = tg == null ? "Steve" : tg.getName().getString();
         float hp = tg == null ? 20f : tg.getHealth(), max = tg == null ? 20f : Math.max(1f, tg.getMaxHealth());
-        int w = Math.max(120, mc.textRenderer.getWidth(t(name)) + 42);
+        int w = Math.max(120, mc.textRenderer.getWidth(Text.literal(name)) + 42);
         begin(ctx, TARGET, sw / 2 - w / 2, sh / 2 + 20, w, 34);
         round(ctx, 0, 0, w, 34, 7, bg(TARGET));
         PlayerListEntry en = tg == null || mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getPlayerListEntry(tg.getUuid());
         if (en != null) PlayerSkinDrawer.draw(ctx, en.getSkinTextures(), 5, 5, 24);
         else { round(ctx, 5, 5, 24, 24, 5, 0xFF2A2833); logo(ctx, 17, 11); }
-        ctx.drawText(mc.textRenderer, t(name), 34, 5, WHITE, false);
+        ctx.drawText(mc.textRenderer, Text.literal(name), 34, 5, WHITE, false);
         ctx.drawText(mc.textRenderer, t(Math.round(hp * 10) / 10.0 + " hp"), 34, 15, GREY, false);
         float f = smooth("hp", Math.min(1f, hp / max));
         round(ctx, 34, 26, w - 40, 4, 2, 0xFF33303F);
@@ -1123,7 +1162,7 @@ public class Delvia implements ClientModInitializer {
     static final Mod KEYBINDS = mod("keybinds", "Keybinds", 1, true, true, false);
     static final java.util.Map<String, KeyBinding> BINDS = new java.util.LinkedHashMap<>();
 
-    static float hudScale() { return 0.75f; }
+    static float hudScale() { return 0.6f; }
 
     static void keybinds(DrawContext ctx, MinecraftClient mc, int sw) {
         Visuals.hotkeys(ctx, mc, sw);
@@ -1174,11 +1213,60 @@ public class Delvia implements ClientModInitializer {
         return true;
     }
 
+    // ---------- hands in chat: drag with the mouse (left = move, right = tilt, wheel = size) ----------
+    static int handSide, handBtn;       // 0 none, 1 main hand, 2 off hand
+    static double handX, handY;
+
+    static boolean ctrlDown() {
+        long w = MinecraftClient.getInstance().getWindow().getHandle();
+        return GLFW.glfwGetKey(w, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
+                || GLFW.glfwGetKey(w, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
+    }
+
+    // right part of the screen = main hand (hold Ctrl for the off hand), left part = off hand once it is enabled
+    static int handRegion(Screen s, double mx, double my) {
+        if (my <= s.height * 0.45 || my >= s.height - 16) return 0;
+        if (mx > s.width * 0.65) return ctrlDown() ? 2 : 1;
+        if (VIEW.on && mx < s.width * 0.35) return 2;
+        return 0;
+    }
+
+    static void addView(String key, double d) {
+        Setting st = VIEW.s(key);
+        st.val = Math.max(st.min, Math.min(st.max, st.val + d));
+    }
+
+    static void moveHand(Screen s, boolean main, int btn, double dx, double dy) {
+        String p = main ? "m" : "o";
+        double u = 200.0 / Math.max(1, s.height);
+        if (btn == 0) {
+            addView(p + "x", (main ? 1 : -1) * dx * u);
+            addView(p + "y", -dy * u);
+        } else {
+            addView(p + "ry", dx * 0.6);
+            addView(p + "rx", dy * 0.6);
+        }
+    }
+
+    static void handHint(Screen s, DrawContext ctx, int mx, int my) {
+        int reg = handSide != 0 ? handSide : handRegion(s, mx, my);
+        if (reg == 0) return;
+        boolean right = reg == 1 || mx > s.width * 0.65;
+        int x0 = right ? (int) (s.width * 0.65) : 4, x1 = right ? s.width - 4 : (int) (s.width * 0.35);
+        int y0 = (int) (s.height * 0.45), y1 = s.height - 18;
+        outline(ctx, x0, y0, x1 - x0, y1 - y0, 0x50FFB03A);
+        String a = reg == 1 ? "Main hand" : "Off hand";
+        Text l1 = t(a), l2 = Text.literal(ruLang ? "ЛКМ — двигать · ПКМ — наклон · колесо — размер" : "LMB move · RMB tilt · wheel size").setStyle(ui());
+        var tr = MinecraftClient.getInstance().textRenderer;
+        ctx.drawText(tr, l1, x0 + 4, y0 + 4, WHITE, false);
+        ctx.drawText(tr, l2, x0 + 4, y0 + 14, GREY, false);
+    }
+
     static boolean chatScroll(Screen s, double mx, double my, double v) {
         if (resizeHud(mx, my, v)) return false;
         if (my > s.height * 0.45 && (mx > s.width * 0.65 || VIEW.on && mx < s.width * 0.35)) {
             VIEW.on = true;
-            boolean main = mx > s.width / 2.0;
+            boolean main = mx > s.width / 2.0 && !ctrlDown();
             boolean shift = org.lwjgl.glfw.GLFW.glfwGetKey(MinecraftClient.getInstance().getWindow().getHandle(), 340) == 1;
             Setting set = VIEW.s(shift ? (main ? "my" : "oy") : (main ? "ms" : "os"));
             set.val = Math.max(set.min, Math.min(set.max, set.val + Math.signum(v) * 5));
@@ -1425,13 +1513,26 @@ public class Delvia implements ClientModInitializer {
                             .dimensions(sw(screen) - 106, 6, 100, 20).build());
             boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
             if (!load && !esc && !(screen instanceof DelviaTitle) && !(screen instanceof Accounts)) return;
-            if (!load) for (var b : net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen)) {
-                if (!(b instanceof net.minecraft.client.gui.widget.ButtonWidget) || b.getWidth() <= 30) continue;
-                int nw = Math.min(b.getWidth(), 150), nh = 16;
-                b.setX(b.getX() + (b.getWidth() - nw) / 2);
-                b.setY(b.getY() + (b.getHeight() - nh) / 2);
-                b.setWidth(nw);
-                b.setHeight(nh);
+            if (!load) {
+                var btns = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
+                if (screen instanceof DelviaTitle) {
+                    for (var b : btns) { b.setWidth(72); b.setHeight(14); b.setX(screen.width - 78); b.setY(8); }
+                } else {
+                    // the whole button block shrinks uniformly around its top row, so rows and columns stay aligned
+                    final double f = 0.74, cx0 = screen.width / 2.0;
+                    double pivot = Double.MAX_VALUE;
+                    for (var b : btns) if (b instanceof net.minecraft.client.gui.widget.ButtonWidget && b.getWidth() > 30)
+                        pivot = Math.min(pivot, b.getY() + b.getHeight() / 2.0);
+                    for (var b : btns) {
+                        if (!(b instanceof net.minecraft.client.gui.widget.ButtonWidget) || b.getWidth() <= 30) continue;
+                        double bcx = b.getX() + b.getWidth() / 2.0, bcy = b.getY() + b.getHeight() / 2.0;
+                        int nw = Math.max(40, (int) Math.round(b.getWidth() * f)), nh = 14;
+                        b.setWidth(nw);
+                        b.setHeight(nh);
+                        b.setX((int) Math.round(cx0 + (bcx - cx0) * f - nw / 2.0));
+                        b.setY((int) Math.round(pivot + (bcy - pivot) * f - nh / 2.0));
+                    }
+                }
             }
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (load) loadingScene(ctx, s.width, s.height, 1f);
@@ -1443,9 +1544,9 @@ public class Delvia implements ClientModInitializer {
                         float cur = BTN_HOVER.getOrDefault(b, 0f);
                         cur += ((b.isHovered() && b.active ? 1f : 0f) - cur) * step(0.45f);
                         BTN_HOVER.put(b, cur);
-                        glass(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, cur);
+                        glass(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 2, cur);
                         Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
-                        ctx.drawText(mc.textRenderer, label, b.getX() + (b.getWidth() - mc.textRenderer.getWidth(label)) / 2, b.getY() + (b.getHeight() - 8) / 2, b.active ? WHITE : 0xFF6E6880, false);
+                        ctx.drawText(mc.textRenderer, label, b.getX() + (b.getWidth() - mc.textRenderer.getWidth(label)) / 2, b.getY() + (b.getHeight() - 8) / 2 + 0, b.active ? WHITE : 0xFF6E6880, false);
                     }
                 }
             });
@@ -1476,14 +1577,11 @@ public class Delvia implements ClientModInitializer {
         if (sec < 0) return;
         Text text;
         float g = (float) mc.getWindow().getScaleFactor();
-        int p2 = Math.max(1, Math.round(g * (float) COOLDOWNS.s("size").val / 100f)), old = pix;
-        boolean was = inHud;
-        inHud = true; pix = Math.min(8, p2);
+        float tsc = 0.7f * (float) COOLDOWNS.s("size").val / 100f;
         text = Text.literal(sec + "s").setStyle(ui());
-        inHud = was; pix = old;
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(x + 8, y + 8);
-        ctx.getMatrices().scale(p2 / g, p2 / g);
+        ctx.getMatrices().scale(tsc, tsc);
         ctx.drawText(mc.textRenderer, text, -mc.textRenderer.getWidth(text) / 2, -4, WHITE, true);
         ctx.getMatrices().popMatrix();
     }
@@ -1694,16 +1792,16 @@ public class Delvia implements ClientModInitializer {
         if (left.isEmpty()) return;
         int lw = 0, rw = 0;
         for (int i = 0; i < left.size(); i++) {
-            lw = Math.max(lw, mc.textRenderer.getWidth(t(left.get(i))));
+            lw = Math.max(lw, mc.textRenderer.getWidth(Text.literal(left.get(i))));
             rw = Math.max(rw, mc.textRenderer.getWidth(t(right.get(i))));
         }
         int w = Math.max(70, lw + rw + 20), h = left.size() * 11 + 6;
         begin(ctx, NEARBY, sw - w - 6, 6, w, h);
         round(ctx, 0, 0, w, h, 7, bg(NEARBY));
         for (int i = 0; i < left.size(); i++) {
-            ctx.drawText(mc.textRenderer, t(left.get(i)), 5, 19 + i * 11, WHITE, false);
+            ctx.drawText(mc.textRenderer, Text.literal(left.get(i)), 5, 4 + i * 11, WHITE, false);
             int tw = mc.textRenderer.getWidth(t(right.get(i)));
-            ctx.drawText(mc.textRenderer, t(right.get(i)), w - 5 - tw, 19 + i * 11, GREY, false);
+            ctx.drawText(mc.textRenderer, t(right.get(i)), w - 5 - tw, 4 + i * 11, GREY, false);
         }
         ctx.getMatrices().popMatrix();
     }
@@ -1962,11 +2060,13 @@ public class Delvia implements ClientModInitializer {
 
         // the window is drawn at a fixed share of the screen (about 46% of its height, like Pulse)
         private float k() {
-            float g = (float) client.getWindow().getScaleFactor();
-            int n = Math.max(1, Math.round(Math.max(0.5f, Math.min(3f, 0.40f * height / DH)) * g));
-            while (n > 1 && (n / g * DH > height - 6 || n / g * DW > width - 6)) n--;
-            return n / g;
+            // compact: the window takes about a third of the screen height and never exceeds the screen
+            float k = Math.max(0.4f, Math.min(1.2f, 0.32f * height / DH));
+            return Math.min(k, Math.min((height - 6f) / DH, (width - 6f) / DW));
         }
+        private boolean closing, shiftArmed, shiftDown, closeQueued;
+        @Override
+        public void close() { closing = true; }
         private Setting picking;
         private int pickY;
         private float open;
@@ -2047,13 +2147,19 @@ public class Delvia implements ClientModInitializer {
         @Override
         public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
             draw(ctx);
-            ctx.fill(0, 0, width, height, 0x70100A18);
-            fallingStars(ctx, 0, 0, width, height, 0.5, Math.max(20, Math.min(60, width * height / 12000)));
+            open += ((closing ? 0f : 1f) - open) * step(closing ? 0.45f : 0.5f);
+            // Right Shift closes the menu as well as opens it (armed only after the opening key was released)
+            long win = client.getWindow().getHandle();
+            shiftDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+            if (!shiftDown) shiftArmed = true;
+            else if (shiftArmed && !closing && !(search != null && search.isFocused())) closing = true;
+            if (closing && open < 0.03f && !closeQueued) { closeQueued = true; client.execute(() -> client.setScreen(null)); }
+            ctx.fill(0, 0, width, height, ((int) (0x70 * Math.max(0f, Math.min(1f, open))) << 24) | 0x100A18);
+            fallingStars(ctx, 0, 0, width, height, 0.5 * open, Math.max(20, Math.min(60, width * height / 12000)));
             float k = k();
             var mt = ctx.getMatrices();
             mt.pushMatrix();
             mt.scale(k, k);
-            open += (1 - open) * step(0.5f);
             mt.translate(0, (1 - open) * 14);
             int x = left(), y = top(), W = DW, cw = colW();
             round(ctx, x - 1, y - 1, W + 2, DH + 2, 11, 0x30FFD9A0);

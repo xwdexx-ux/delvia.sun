@@ -14,7 +14,7 @@ import java.util.UUID;
  * Fake Player: a purely client-side dummy player placed in front of you, handy for testing
  * Target ESP, Hit Particles, Kill Effect, Target HUD, Trails and so on without anybody around.
  * The entity exists only in your own client world, it is never sent to a server.
- * Toggle it in Utilities, or use /fakeplayer [name] and /fakeplayer remove.
+ * Toggle it in Utilities.
  */
 final class FakePlayer {
     static final Delvia.Mod MOD = Delvia.mod("fakeplayer", "Fake Player", 2, false, false, false);

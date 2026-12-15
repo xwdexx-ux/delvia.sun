@@ -604,9 +604,9 @@ public class Extras {
             Entity o = a.getOwner();
             String n = o == null ? "?" : o.getName().getString();
             String s = Visuals.arrowText(n, Math.round(Math.sqrt(a.squaredDistanceTo(mc.player))));
-            int w = mc.textRenderer.getWidth(Delvia.t(s));
+            int w = mc.textRenderer.getWidth(net.minecraft.text.Text.literal(s));
             if (ARROWTAG.b("back")) ctx.fill((int) q[0] - w / 2 - 3, (int) q[1] - 14, (int) q[0] + w / 2 + 3, (int) q[1] - 2, 0x90000000);
-            ctx.drawText(mc.textRenderer, Delvia.t(s), (int) q[0] - w / 2, (int) q[1] - 12, col, true);
+            ctx.drawText(mc.textRenderer, net.minecraft.text.Text.literal(s), (int) q[0] - w / 2, (int) q[1] - 12, col, true);
             Delvia.sprite(ctx, Delvia.GLOW, q[0], q[1], 8f, (col & 0xFFFFFF) | 0xB0000000);
         }
     }
