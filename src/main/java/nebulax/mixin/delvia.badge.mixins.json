@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "delvia.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "PlayerNameMixin",
+    "TabNameMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
