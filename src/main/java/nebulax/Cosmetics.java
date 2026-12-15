@@ -5,9 +5,21 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.item.Items;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.RotationAxis;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -17,23 +29,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Косметика с сайта: нимб, крылья и шлейф из частиц. Видна игрокам с Delvia. */
+/** Косметика с сайта: текстурные крылья, плащ и нимб на модели игрока. Видна игрокам с Delvia. */
 public class Cosmetics implements ClientModInitializer {
     private static final String SITE = System.getProperty("delvia.site", "");
     private final Map<String, String> worn = new ConcurrentHashMap<>();
     private final Map<String, JsonObject> art = new ConcurrentHashMap<>();
     private final HttpClient http = HttpClient.newHttpClient();
     private int ticks;
+    /** ники игроков с Delvia, для значка */
+    public static final java.util.Set<String> USERS = ConcurrentHashMap.newKeySet();
 
     @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public void onInitializeClient() {
         if (SITE.isEmpty()) return;
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.world == null || mc.player == null) return;
-            ticks++;
-            if (ticks % 400 == 20) load(mc);
-            if (ticks % 4 != 0 || mc.isPaused()) return;
-            for (var p : mc.world.getPlayers()) if (p.squaredDistanceTo(mc.player) < 32 * 32) draw(mc, p);
+            if (++ticks % 400 == 20) load(mc);
+        });
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof PlayerEntityRenderer<?> r) helper.register((FeatureRenderer) new Layer(r));
         });
     }
 
@@ -42,64 +57,85 @@ public class Cosmetics implements ClientModInitializer {
                 .filter(n -> n.matches("[A-Za-z0-9_]{3,16}")).limit(40).toList();
         var request = HttpRequest.newBuilder(URI.create(SITE + "/api/wear"))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(Map.of("nicks", nicks))))
+                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(Map.of("nicks", nicks, "me", mc.player.getNameForScoreboard()))))
                 .build();
         http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenAccept(r -> {
             if (r.statusCode() != 200) return;
             var body = JsonParser.parseString(r.body()).getAsJsonObject();
             var list = body.getAsJsonObject("worn");
             body.getAsJsonObject("art").entrySet().forEach(e -> art.put(e.getKey(), e.getValue().getAsJsonObject()));
+            USERS.clear();
+            if (body.has("users")) body.getAsJsonArray("users").forEach(u -> USERS.add(u.getAsString()));
             worn.clear();
             list.entrySet().forEach(e -> worn.put(e.getKey(), e.getValue().getAsString()));
         }).exceptionally(e -> null);
     }
 
-    private void draw(MinecraftClient mc, PlayerEntity p) {
-        String on = worn.get(p.getNameForScoreboard().toLowerCase(Locale.ROOT));
-        if (on == null || p.isInvisible()) return;
-        // от первого лица свою косметику не рисуем, чтобы не мешала обзору
-        if (p == mc.player && mc.options.getPerspective().isFirstPerson()) return;
-        double yaw = Math.toRadians(p.bodyYaw);
-        for (String id : on.split(",")) {
-            var item = art.get(id);
-            if (item == null) continue;
-            var colors = item.getAsJsonObject("c");
-            String type = item.get("t").getAsString();
-            if (type.equals("halo")) {
-                for (int i = 0; i < 12; i++) {
-                    double a = i * Math.PI / 6;
-                    dot(mc, p.getX() + Math.cos(a) * 0.35, p.getY() + p.getHeight() + 0.3, p.getZ() + Math.sin(a) * 0.35, rgb(colors, 'a'));
-                }
-                continue;
-            }
-            var rows = item.getAsJsonArray("r");
-            for (int y = 0; y < rows.size(); y++) {
-                String row = rows.get(y).getAsString();
-                for (int x = 0; x < row.length(); x++) {
-                    if (row.charAt(x) == '.') continue;
-                    int color = rgb(colors, row.charAt(x));
-                    if (type.equals("cape")) {
-                        behind(mc, p, yaw, 0.2 + y * 0.012, (3.5 - x) * 0.075, 1.4 - y * 0.075, color);
-                    } else {
-                        behind(mc, p, yaw, 0.22, 0.12 + x * 0.11, 1.55 - y * 0.11, color);
-                        behind(mc, p, yaw, 0.22, -0.12 - x * 0.11, 1.55 - y * 0.11, color);
+    private class Layer extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
+        Layer(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
+            super(context);
+        }
+
+        @Override
+        public void render(MatrixStack m, OrderedRenderCommandQueue queue, int light,
+                           PlayerEntityRenderState state, float limbAngle, float limbDistance) {
+            var world = MinecraftClient.getInstance().world;
+            if (state.invisible || world == null || !(world.getEntityById(state.id) instanceof PlayerEntity p)) return;
+            String on = worn.get(p.getNameForScoreboard().toLowerCase(Locale.ROOT));
+            if (on == null) return;
+            boolean elytra = state.equippedChestStack.isOf(Items.ELYTRA);
+            float px = 1f / 16f;
+            for (String id : on.split(",")) {
+                var item = art.get(id);
+                if (item == null) continue;
+                String type = item.get("t").getAsString();
+                var tex = Identifier.of("delvia", "textures/cosmetics/" + id + ".png");
+                if (type.equals("halo")) {
+                    m.push();
+                    getContextModel().head.applyTransform(m);
+                    m.translate(0, (-11.5f + Math.sin(state.age * 0.08f) * 0.5f) * px, 0);
+                    m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(state.age * 2f));
+                    m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90));
+                    // нимб светится в темноте
+                    quad(m, queue, tex, -6 * px, -6 * px, 6 * px, 6 * px, 0, 1, 0xF000F0);
+                    m.pop();
+                } else if (!elytra && type.equals("cape")) {
+                    m.push();
+                    getContextModel().body.applyTransform(m);
+                    m.translate(0, 0, 2.4f * px);
+                    m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(
+                            6 + limbDistance * 45 + (float) Math.sin(state.age * 0.07f) * 2));
+                    quad(m, queue, tex, -5 * px, 0, 5 * px, 16 * px, 0, 1, light);
+                    m.pop();
+                } else if (!elytra && type.equals("wings")) {
+                    float flap = 22 + (float) Math.sin(state.age * 0.12f) * 14;
+                    for (int side = -1; side <= 1; side += 2) {
+                        m.push();
+                        getContextModel().body.applyTransform(m);
+                        m.translate(side * px, 4 * px, 2.5f * px);
+                        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
+                        // три слоя дают крылу толщину
+                        for (int layer = -1; layer <= 1; layer++) {
+                            m.push();
+                            m.translate(0, 0, layer * 0.25f * px);
+                            quad(m, queue, tex, 0, -11 * px, side * 19 * px, 8 * px, 0, 1, light);
+                            m.pop();
+                        }
+                        m.pop();
                     }
                 }
             }
         }
     }
 
-    private static int rgb(JsonObject colors, char key) {
-        return Integer.parseInt(colors.get(String.valueOf(key)).getAsString().substring(1), 16);
-    }
-
-    private void behind(MinecraftClient mc, PlayerEntity p, double yaw, double back, double right, double up, int color) {
-        double x = p.getX() + Math.sin(yaw) * back + Math.cos(yaw) * right;
-        double z = p.getZ() - Math.cos(yaw) * back + Math.sin(yaw) * right;
-        dot(mc, x, p.getY() + up, z, color);
-    }
-
-    private void dot(MinecraftClient mc, double x, double y, double z, int color) {
-        mc.particleManager.addParticle(new DustParticleEffect(color, 0.45f), x, y, z, 0, 0, 0);
+    private static void quad(MatrixStack m, OrderedRenderCommandQueue queue, Identifier tex,
+                             float x0, float y0, float x1, float y1, float u0, float u1, int light) {
+        queue.submitCustom(m, RenderLayers.entityCutoutNoCull(tex), (entry, vc) -> {
+            float[][] v = {{x0, y0, u0, 0}, {x0, y1, u0, 1}, {x1, y1, u1, 1}, {x1, y0, u1, 0}};
+            for (float[] c : v) {
+                vc.vertex(entry, c[0], c[1], 0).color(-1).texture(c[2], c[3])
+                        .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0, -1, 0);
+            }
+        });
     }
 }
