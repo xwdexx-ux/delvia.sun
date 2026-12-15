@@ -1,6 +1,7 @@
 package delvia;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -20,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class Cosmetics implements ClientModInitializer {
     private static final String SITE = System.getProperty("delvia.site", "");
     private final Map<String, String> worn = new ConcurrentHashMap<>();
+    private final Map<String, JsonObject> art = new ConcurrentHashMap<>();
     private final HttpClient http = HttpClient.newHttpClient();
     private int ticks;
 
@@ -30,8 +32,8 @@ public class Cosmetics implements ClientModInitializer {
             if (mc.world == null || mc.player == null) return;
             ticks++;
             if (ticks % 400 == 20) load(mc);
-            if (ticks % 3 != 0 || mc.isPaused()) return;
-            for (var p : mc.world.getPlayers()) draw(mc, p);
+            if (ticks % 4 != 0 || mc.isPaused()) return;
+            for (var p : mc.world.getPlayers()) if (p.squaredDistanceTo(mc.player) < 32 * 32) draw(mc, p);
         });
     }
 
@@ -44,7 +46,9 @@ public class Cosmetics implements ClientModInitializer {
                 .build();
         http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenAccept(r -> {
             if (r.statusCode() != 200) return;
-            var list = JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonObject("worn");
+            var body = JsonParser.parseString(r.body()).getAsJsonObject();
+            var list = body.getAsJsonObject("worn");
+            body.getAsJsonObject("art").entrySet().forEach(e -> art.put(e.getKey(), e.getValue().getAsJsonObject()));
             worn.clear();
             list.entrySet().forEach(e -> worn.put(e.getKey(), e.getValue().getAsString()));
         }).exceptionally(e -> null);
@@ -56,24 +60,37 @@ public class Cosmetics implements ClientModInitializer {
         // от первого лица свою косметику не рисуем, чтобы не мешала обзору
         if (p == mc.player && mc.options.getPerspective().isFirstPerson()) return;
         double yaw = Math.toRadians(p.bodyYaw);
-        if (on.contains("halo")) {
-            for (int i = 0; i < 10; i++) {
-                double a = i * Math.PI / 5;
-                dot(mc, p.getX() + Math.cos(a) * 0.35, p.getY() + p.getHeight() + 0.3, p.getZ() + Math.sin(a) * 0.35, 0xFFD35A);
+        for (String id : on.split(",")) {
+            var item = art.get(id);
+            if (item == null) continue;
+            var colors = item.getAsJsonObject("c");
+            String type = item.get("t").getAsString();
+            if (type.equals("halo")) {
+                for (int i = 0; i < 12; i++) {
+                    double a = i * Math.PI / 6;
+                    dot(mc, p.getX() + Math.cos(a) * 0.35, p.getY() + p.getHeight() + 0.3, p.getZ() + Math.sin(a) * 0.35, rgb(colors, 'a'));
+                }
+                continue;
             }
-        }
-        if (on.contains("wings")) {
-            for (int i = 1; i <= 6; i++) {
-                double up = 1.1 + Math.sin(i / 6.0 * Math.PI) * 0.45;
-                for (int side = -1; side <= 1; side += 2) {
-                    behind(mc, p, yaw, 0.28, side * (0.1 + i * 0.13), up, 0xFF7A30);
-                    behind(mc, p, yaw, 0.28, side * (0.1 + i * 0.1), up - 0.3, 0xFFB03A);
+            var rows = item.getAsJsonArray("r");
+            for (int y = 0; y < rows.size(); y++) {
+                String row = rows.get(y).getAsString();
+                for (int x = 0; x < row.length(); x++) {
+                    if (row.charAt(x) == '.') continue;
+                    int color = rgb(colors, row.charAt(x));
+                    if (type.equals("cape")) {
+                        behind(mc, p, yaw, 0.2 + y * 0.012, (3.5 - x) * 0.075, 1.4 - y * 0.075, color);
+                    } else {
+                        behind(mc, p, yaw, 0.22, 0.12 + x * 0.11, 1.55 - y * 0.11, color);
+                        behind(mc, p, yaw, 0.22, -0.12 - x * 0.11, 1.55 - y * 0.11, color);
+                    }
                 }
             }
         }
-        if (on.contains("cape")) {
-            for (int i = 0; i < 5; i++) behind(mc, p, yaw, 0.35 + i * 0.05, 0, 1.3 - i * 0.22, 0x8A7BFF);
-        }
+    }
+
+    private static int rgb(JsonObject colors, char key) {
+        return Integer.parseInt(colors.get(String.valueOf(key)).getAsString().substring(1), 16);
     }
 
     private void behind(MinecraftClient mc, PlayerEntity p, double yaw, double back, double right, double up, int color) {
@@ -83,6 +100,6 @@ public class Cosmetics implements ClientModInitializer {
     }
 
     private void dot(MinecraftClient mc, double x, double y, double z, int color) {
-        mc.particleManager.addParticle(new DustParticleEffect(color, 0.6f), x, y, z, 0, 0, 0);
+        mc.particleManager.addParticle(new DustParticleEffect(color, 0.45f), x, y, z, 0, 0, 0);
     }
 }
