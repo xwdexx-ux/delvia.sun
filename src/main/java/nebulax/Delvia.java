@@ -12,6 +12,8 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -405,6 +407,43 @@ public class Delvia implements ClientModInitializer {
 
     static boolean hit(int[] r, double mx, double my) {
         return r[2] > 0 && inside(mx, my, r[0], r[1], r[2], r[3]);
+    }
+
+    // Аватарка аккаунта сайта: лаунчер кладёт config/delvia_avatar.png (64x64), мод только показывает её
+    static final Path AVATAR_FILE = FabricLoader.getInstance().getConfigDir().resolve("delvia_avatar.png");
+    static final Identifier AVATAR_ID = Identifier.of("delvia", "dynamic/avatar");
+    static long avatarStamp = -1;
+    static boolean avatarOk = false;
+
+    static void loadAvatar() {
+        try {
+            long stamp = Files.exists(AVATAR_FILE) ? Files.getLastModifiedTime(AVATAR_FILE).toMillis() : 0;
+            if (stamp == avatarStamp) return;
+            avatarStamp = stamp;
+            var tm = MinecraftClient.getInstance().getTextureManager();
+            if (avatarOk) { tm.destroyTexture(AVATAR_ID); avatarOk = false; }
+            if (stamp == 0) return;
+            try (InputStream in = Files.newInputStream(AVATAR_FILE)) {
+                NativeImage img = NativeImage.read(in);
+                tm.registerTexture(AVATAR_ID, new NativeImageBackedTexture(() -> "delvia avatar", img));
+                avatarOk = true;
+            }
+        } catch (Exception e) {
+            System.err.println("Delvia: avatar " + e);
+        }
+    }
+
+    // квадратик с аватаркой (или буквой ника, если картинки нет). Это просто картинка: нажатий нет
+    static void avatar(DrawContext ctx, MinecraftClient mc, int x, int y, int size) {
+        round(ctx, x - 1, y - 1, size + 2, size + 2, 7, 0x24FFFFFF);
+        if (avatarOk) {
+            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, AVATAR_ID, x, y, 0, 0, size, size, 64, 64, 64, 64, 0xFFFFFFFF);
+            return;
+        }
+        round(ctx, x, y, size, size, 6, ACCENT);
+        String name = mc.getSession().getUsername();
+        String ch = name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+        ctx.drawText(mc.textRenderer, ch, x + size / 2 - mc.textRenderer.getWidth(ch) / 2, y + size / 2 - 4, 0xFF2A1604, false);
     }
 
     // Logo: smooth flat "A" texture (generated in build.gradle); cx is the center, top is the upper edge
@@ -2050,6 +2089,7 @@ public class Delvia implements ClientModInitializer {
 
         @Override
         protected void init() {
+            loadAvatar();
             search = new TextFieldWidget(textRenderer, 0, 0, 52, 12, Text.literal("Search"));
             search.setDrawsBackground(false);
             search.setMaxLength(24);
@@ -2178,6 +2218,7 @@ public class Delvia implements ClientModInitializer {
                 round(ctx, Math.round(smooth("tabline", tabX(tab))), y + 20,
                         Math.round(smooth("tabw", textRenderer.getWidth(t(TABS[tab])))), 2, 1, ACCENT);
             int sx = x + W - 100;
+            avatar(ctx, client, sx - 24, y + 5, 18);
             round(ctx, sx, y + 6, 70, 16, 7, 0x24FFFFFF);
             round(ctx, sx + 1, y + 7, 68, 14, 6, CARD_OFF);
             round(ctx, sx + 6, y + 10, 7, 7, 3, GREY);
