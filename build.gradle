@@ -7,7 +7,7 @@ repositories {
 // newest release of a Modrinth mod for Fabric 1.21.11
 def latest(String slug) {
     def url = "https://api.modrinth.com/v2/project/${slug}/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D"
-    def list = new groovy.json.JsonSlurper().parseText(new URL(url).getText(requestProperties: ['User-Agent': 'delvia.sun']))
+    def list = new groovy.json.JsonSlurper().parseText(new URL(url).getText(requestProperties: ['User-Agent': 'delvia.fun']))
     def v = list.find { it.version_type == 'release' } ?: list[0]
     if (v == null) throw new GradleException("No 1.21.11 version of ${slug}")
     return v.id
@@ -114,7 +114,7 @@ processResources {
         javax.imageio.ImageIO.write(sun, 'png', logoFile)
         blurMeta(logoFile)
 
-        // "delvia.sun" wordmark for the loading screen (drawn from the bundled font, so it is smooth before the font reload finishes)
+        // "delvia.fun" wordmark for the loading screen (drawn from the bundled font, so it is smooth before the font reload finishes)
         def word = new java.awt.image.BufferedImage(512, 128, java.awt.image.BufferedImage.TYPE_INT_ARGB)
         def wg = word.createGraphics()
         hints(wg)
@@ -123,7 +123,7 @@ processResources {
         catch (Throwable t) { wf = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 76) }
         def frc = wg.getFontRenderContext()
         double tracking = 3d
-        def parts = [['delvia', new java.awt.Color(255, 246, 232)], ['.sun', new java.awt.Color(255, 176, 58)]]
+        def parts = [['delvia', new java.awt.Color(255, 246, 232)], ['.fun', new java.awt.Color(255, 176, 58)]]
         double total = 0
         parts.each { p -> p[0].each { ch -> total += wf.createGlyphVector(frc, ch as String).getLogicalBounds().width + tracking } }
         total -= tracking
