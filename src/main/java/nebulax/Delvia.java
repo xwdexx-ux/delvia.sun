@@ -448,7 +448,7 @@ public class Delvia implements ClientModInitializer {
 
     // Logo: smooth flat "A" texture (generated in build.gradle); cx is the center, top is the upper edge
     static final Identifier LOGO = Identifier.of("delvia", "textures/gui/logo.png");        // 256x256 Orbital Sun
-    static final Identifier WORD = Identifier.of("delvia", "textures/gui/wordmark.png");    // 512x128 "delvia.sun"
+    static final Identifier WORD = Identifier.of("delvia", "textures/gui/wordmark.png");    // 512x128 "delvia.fun"
 
     // Orbital Sun: soft amber sphere with a slim tilted orbit ring (generated in build.gradle, anti-aliased)
     static void sun(DrawContext ctx, float cx, float cy, float size) {
@@ -984,40 +984,38 @@ public class Delvia implements ClientModInitializer {
     static void watermark(DrawContext ctx, MinecraftClient mc, int sw) {
         PlayerListEntry entry = mc.getNetworkHandler() == null ? null
                 : mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-        String brand = "delvia.sun", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
+        String brand = "delvia.fun", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
         var tr = mc.textRenderer;
         int bwid = tr.getWidth(t(brand));
         wmMs = Math.max(wmMs, Math.max(tr.getWidth(t("000 ms")), tr.getWidth(t(ms))));
         wmFps = Math.max(wmFps, Math.max(tr.getWidth(t("000 FPS")), tr.getWidth(t(fps))));
-        int w = 24 + bwid + 8 + wmMs + 8 + wmFps, h = 14, r = 2;
+        int msW = tr.getWidth(t(ms)), w = 20 + bwid + 6 + msW + 6 + tr.getWidth(t(fps)) + 7, h = 14;
         boolean mir = WATERMARK.b("mirror");
         begin(ctx, WATERMARK, (sw - w) / 2, 4, w, h);
         int a = (int) WATERMARK.s("alpha").val * 255 / 100;
-        long now = System.currentTimeMillis();
-        float br = 0.5f + 0.5f * (float) Math.sin(now / 1800.0);          // slow breathing of the edge light
-        round(ctx, 0, 0, w, h, r, 0x48FFD9A0);
-        round(ctx, 1, 1, w - 2, h - 2, r, ((a * 6 / 10) << 24) | 0x1E1626);
-        ctx.fill(r, 0, w - r, 1, ((0x40 + (int) (0x40 * br)) << 24) | 0xFFB03A);
-        ctx.fillGradient(1, 1, w - 1, h / 2, 0x26FFFFFF, 0x04FFFFFF);
-        // sheen: a wide soft band that glides across once every ~9 s (eased, no hard edges)
-        double ph = (now % 9000L) / 9000.0, e = ph * ph * (3 - 2 * ph);
-        int half = Math.max(10, w / 4), cx = (int) (-half + e * (w + 2 * half));
-        for (int x = Math.max(1, cx - half); x < Math.min(w - 1, cx + half); x++) {
-            double d = 1.0 - Math.abs(x - cx) / (double) half;
-            int al = (int) (0x1E * d * d);
-            if (al > 0) ctx.fill(x, 1, x + 1, h - 1, (al << 24) | 0xFFFFFF);
-        }
-        ctx.fill(r, h - 2, w - r, h - 1, ((0x20 + (int) (0x20 * br)) << 24) | 0xFFB03A);
-        int icon = mir ? w - 9 : 9;
-        sun(ctx, icon, h / 2f, 9);
-        int ty = (h - 8) / 2;
-        int bx = mir ? 6 : 18;
-        int mx = bx + bwid + 8;
-        int fx = mx + wmMs + 8;
-        ctx.drawText(tr, t(brand), bx, ty, WHITE, false);
-        ctx.drawText(tr, t(ms), mx, ty, 0xFFC4C2D2, false);
-        ctx.drawText(tr, t(fps), fx, ty, 0xFFC4C2D2, false);
+        soft(ctx, 0, 0, w, h, 7, (Math.max(a, 225) << 24) | 0x15131C);
+        sun(ctx, mir ? w - 9 : 9, h / 2f, 8);
+        int bx = mir ? 7 : 17, mx = bx + bwid + 6;
+        ctx.drawText(tr, t(brand), bx, 3, WHITE, false);
+        ctx.drawText(tr, t(ms), mx, 3, 0xFFDAD8E4, false);
+        ctx.drawText(tr, t(fps), mx + msW + 6, 3, 0xFFDAD8E4, false);
         ctx.getMatrices().popMatrix();
+    }
+
+    // smooth rounded fill, drawn at 4x resolution so the corners are not stair-stepped
+    static void soft(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        var m = ctx.getMatrices();
+        m.pushMatrix();
+        m.translate(x, y);
+        m.scale(0.25f, 0.25f);
+        int W = w * 4, H = h * 4, R = r * 4;
+        ctx.fill(0, R, W, H - R, color);
+        for (int i = 0; i < R; i++) {
+            int d = (int) Math.round(R - Math.sqrt(R * R - (R - i - 0.5) * (R - i - 0.5)));
+            ctx.fill(d, i, W - d, i + 1, color);
+            ctx.fill(d, H - 1 - i, W - d, H - i, color);
+        }
+        m.popMatrix();
     }
 
     static void inventory(DrawContext ctx, MinecraftClient mc, int sw, int sh) {
@@ -1392,7 +1390,7 @@ public class Delvia implements ClientModInitializer {
     static int sw(Screen s) { return s.width; }
 
     static final Mod BACKDROP = mod("backdrop", "Menu Background", 0, false, false, true,
-            mode("style", "Style", 0, "Cosmos", "Aurora", "Waves"));
+            mode("style", "Style", 3, "Cosmos", "Aurora", "Waves", "Forest", "Midnight", "Sunset", "Ocean", "Nether", "End", "Snow", "Sakura", "Emerald", "Crimson", "Lavender", "Graphite"));
 
     static final int[] STAR_COLS = {0xFFFFE3A0, 0xFFFFC86B, 0xFFFFB03A, 0xFFFFF2D8, 0xFFFFD08A, 0xFFFFA75A};
 
@@ -1432,10 +1430,48 @@ public class Delvia implements ClientModInitializer {
         if (clip) ctx.disableScissor();
     }
 
+    // top, bottom, glow (rgb), particles (rgb), speed
+    static final int[][] FLAT = {
+        {0xFF2B1B45, 0xFF7A3424, 0xFF8A3A, 0xFFD9A0, 0},
+        {0xFF0A2238, 0xFF03101C, 0x2A9AD0, 0x9FE6FF, -10},
+        {0xFF2A0808, 0xFF100303, 0xFF4A14, 0xFF8A30, -18},
+        {0xFF120A1E, 0xFF050308, 0x8A4BD0, 0xD7A8FF, -6},
+        {0xFF1B2A3E, 0xFF0C121C, 0xA8D0FF, 0xFFFFFF, 22},
+        {0xFF35182E, 0xFF140A14, 0xFF7AB0, 0xFFB7D2, 16},
+        {0xFF0B2A1E, 0xFF04110C, 0x20C070, 0x9CFFC8, -8},
+        {0xFF2E0C16, 0xFF0E0408, 0xD01840, 0xFF8098, 0},
+        {0xFF2A2148, 0xFF100C20, 0x9A8CFF, 0xD8D0FF, 5},
+        {0xFF1E2024, 0xFF0A0B0D, 0x808890, 0xC8CCD4, 0}};
+
     static void backdrop(DrawContext ctx, int w, int h) {
         int style = BACKDROP.i("style");
         double s = System.currentTimeMillis() % 1000000L / 1000.0;
         ctx.fillGradient(0, 0, w, h, 0xFF150C28, 0xFF06040C);
+        if (BACKDROP.on && style == 3) {
+            var m = ctx.getMatrices();
+            float k = Math.max(w / 1440f, h / 610f);
+            m.pushMatrix();
+            m.translate((w - 1440 * k) / 2, (h - 610 * k) / 2);
+            m.scale(k, k);
+            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.of("delvia", "textures/gui/bg_forest.png"), 0, 0, 0, 0, 1440, 610, 1440, 610);
+            m.popMatrix();
+            return;
+        }
+        if (BACKDROP.on && style >= 5 && style - 5 < FLAT.length) {
+            int[] f = FLAT[style - 5];
+            ctx.fillGradient(0, 0, w, h, f[0], f[1]);
+            sprite(ctx, GLOW, w * 0.5f, h * 1.02f, w * 1.1f, 0x30000000 | f[2]);
+            double sec = System.currentTimeMillis() % 1000000L / 1000.0;
+            for (int i = 0; i < 70; i++) {
+                int hash = (i + 1) * 0x9E3779B1;
+                int x = (hash >>> 16) % Math.max(1, w);
+                int y = (int) Math.floorMod((long) (((hash * 0x85EBCA6B) >>> 16) + sec * f[4] * (1 + i % 3 * 0.3)), (long) Math.max(1, h));
+                int size = i % 7 == 0 ? 2 : 1;
+                ctx.fill(x, y, x + size, y + size, ((0x40 + i % 4 * 0x20) << 24) | f[3]);
+            }
+            return;
+        }
+        if (BACKDROP.on && style == 4) { ctx.fillGradient(0, 0, w, h, 0xFF10141C, 0xFF07090C); return; }
         if (BACKDROP.on) {
             if (style == 0) {
                 int[] cols = {0x2C6A3FD0, 0x20FFA23A, 0x264A2A9C, 0x1AFF7A3C};
@@ -1547,9 +1583,6 @@ public class Delvia implements ClientModInitializer {
             boolean load = screen instanceof net.minecraft.client.gui.screen.multiplayer.ConnectScreen
                     || screen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> chatScroll(s, mx, my, ver));
-            if (screen instanceof DelviaTitle) net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(
-                    net.minecraft.client.gui.widget.ButtonWidget.builder(Text.literal(tr("Accounts")), x -> mc.setScreen(new Accounts(screen)))
-                            .dimensions(sw(screen) - 106, 6, 100, 20).build());
             boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
             if (!load && !esc && !(screen instanceof DelviaTitle) && !(screen instanceof Accounts)) return;
             if (!load) {
@@ -2544,24 +2577,19 @@ public class Delvia implements ClientModInitializer {
     }
 
     static class DelviaTitle extends Screen {
-        DelviaTitle() {
-            super(Text.literal("Delvia"));
-        }
+        DelviaTitle() { super(Text.literal("Delvia")); }
+        private static final String[] THEMES = {"Cosmos", "Aurora", "Waves", "Forest", "Midnight", "Sunset", "Ocean", "Nether", "End", "Snow", "Sakura", "Emerald", "Crimson", "Lavender", "Graphite"};
+        private final float[] hov = new float[6];
 
-        // layout in a 360-unit-high virtual screen: 0-2 wide buttons, 3-7 small icons
-        // scale never exceeds 1.0 (compact at Full HD, GUI scale 2) and shrinks on small windows
         private float s() { return Math.max(0.5f, Math.min(1f, Math.min(height / 360f, width / 400f))); }
         private int oy() { return Math.max(0, (int) ((height / s() - 360) / 2)); }
+        // 0 multiplayer, 1 singleplayer, 2 theme, 3 options, 4 exit, 5 accounts
         private int[] rect(int i) {
-            int c = (int) (width / s() / 2);
-            if (i < 3) return new int[]{c - 70, 158 + oy() + i * 19, 140, 15};
-            return new int[]{c - 43 + (i - 3) * 18, 220 + oy(), 14, 14};
+            int w = (int) (width / s()), c = w / 2, y = 160 + oy();
+            if (i < 3) return new int[]{c - 65, y + i * 18, 130, 14};
+            if (i < 5) return new int[]{i == 3 ? c - 65 : c + 2, y + 54, 63, 14};
+            return new int[]{w - 62, 8, 54, 13};
         }
-        private final float[] hov = new float[8];
-        private final long born = System.currentTimeMillis();
-        private static final String[] LABEL = {"Singleplayer", "Multiplayer", "Settings", "", "", "", "", ""};
-        private static final String GAME = FabricLoader.getInstance().getModContainer("minecraft")
-                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("1.21");
 
         @Override
         public boolean shouldCloseOnEsc() { return false; }
@@ -2569,105 +2597,57 @@ public class Delvia implements ClientModInitializer {
         @Override
         public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) { }
 
-        private void chip(DrawContext ctx, String text, int x, int y) {
-            int w = textRenderer.getWidth(t(text)) + 12;
-            round(ctx, x, y, w, 14, 7, 0x28FFFFFF);
-            round(ctx, x + 1, y + 1, w - 2, 12, 6, 0xB0140F1E);
-            ctx.drawText(textRenderer, t(text), x + 6, y + 3, 0xFFC9C2D8, false);
-        }
-
-        private int chipW(String text) { return textRenderer.getWidth(t(text)) + 12; }
-
-        private void tIcon(DrawContext ctx, int i, int cx, int cy, int c) {
-            switch (i) {
-                case 3 -> {
-                    for (int r = 0; r < 3; r++) ctx.fill(cx - 4, cy - 3 + r * 3, cx + 4, cy - 2 + r * 3, c);
-                    round(ctx, cx - 2, cy - 4, 3, 3, 1, c);
-                    round(ctx, cx + 1, cy - 1, 3, 3, 1, c);
-                    round(ctx, cx - 3, cy + 2, 3, 3, 1, c);
-                }
-                case 4 -> {
-                    Text l = t(ruLang ? "RU" : "EN");
-                    ctx.drawText(textRenderer, l, cx - textRenderer.getWidth(l) / 2, cy - 4, c, false);
-                }
-                case 5 -> {
-                    round(ctx, cx - 4, cy - 4, 8, 8, 4, c);
-                    sun(ctx, cx, cy, 11);
-                }
-                case 6 -> {
-                    round(ctx, cx - 1, cy - 5, 3, 3, 1, c);
-                    ctx.fill(cx - 4, cy - 1, cx + 5, cy, c);
-                    ctx.fill(cx, cy, cx + 1, cy + 2, c);
-                    ctx.fill(cx - 2, cy + 2, cx - 1, cy + 5, c);
-                    ctx.fill(cx + 2, cy + 2, cx + 3, cy + 5, c);
-                }
-                default -> {
-                    Text x = t("×");
-                    ctx.drawText(textRenderer, x, cx - textRenderer.getWidth(x) / 2, cy - 4, c, false);
-                }
-            }
+        private void center(DrawContext ctx, Text text, float cx, float y, float scale, int color) {
+            var m = ctx.getMatrices();
+            m.pushMatrix();
+            m.translate(cx - textRenderer.getWidth(text) * scale / 2f, y);
+            m.scale(scale, scale);
+            ctx.drawText(textRenderer, text, 0, 0, color, false);
+            m.popMatrix();
         }
 
         @Override
         public void render(DrawContext ctx, int mx, int my, float delta) {
             backdrop(ctx, width, height);
-            long now = System.currentTimeMillis();
-            float q = Math.min(1f, (now - born) / 800f), in = 1f - (1f - q) * (1f - q) * (1f - q);
-            int fa = (int) (in * 255);
             var m = ctx.getMatrices();
             m.pushMatrix();
             m.scale(s(), s());
-            m.translate(0, (1f - in) * 10f);
-            int w = (int) (width / s()), c = w / 2;
-            double pulse = 0.5 + 0.5 * Math.sin(now / 1400.0);
-            float ly = 96 + oy();
-            sprite(ctx, GLOW, c, ly, (float) (118 + 14 * pulse), (((int) ((0x34 + 0x18 * pulse) * in)) << 24) | 0xFFB03A);
-            sprite(ctx, LOGO, c, ly, 50, (fa << 24) | 0xFFFFFF, 256);
-            Text name = t("Delvia");
-            int tw = textRenderer.getWidth(name);
-            m.pushMatrix();
-            m.translate(c - tw * 1.35f / 2f, 126 + oy());
-            m.scale(1.35f, 1.35f);
-            ctx.drawText(textRenderer, name, 0, 0, (fa << 24) | 0xF8F2E8, false);
-            m.popMatrix();
-            for (int i = 0; i < 8; i++) {
+            int w = (int) (width / s()), c = w / 2, bot = (int) (height / s()) - 13;
+            center(ctx, t("Welcome to Delvia!"), c, 132 + oy(), 1.3f, WHITE);
+            center(ctx, t("Good to see you. Have a nice game!"), c, 146 + oy(), 0.8f, 0xFFB9BCC8);
+            String[] label = {"Multiplayer", "Singleplayer", "Theme: " + THEMES[BACKDROP.i("style")], "Options", "Exit", "Accounts"};
+            for (int i = 0; i < 6; i++) {
                 int[] r = rect(i);
-                boolean over = inside(mx / s(), (my / s()) - (1f - in) * 10f, r[0], r[1], r[2], r[3]);
-                hov[i] += ((over ? 1 : 0) - hov[i]) * step(0.5f);
-                glass(ctx, r[0], r[1], r[2], r[3], i < 3 ? 6 : 5, hov[i]);
-                int col = net.minecraft.util.math.ColorHelper.lerp(hov[i], 0xFFB7B0C8, 0xFFFFFFFF);
-                if (i < 3) {
-                    Text l = t(LABEL[i]);
-                    ctx.drawText(textRenderer, l, r[0] + (r[2] - textRenderer.getWidth(l)) / 2, r[1] + 4, col, false);
-                } else {
-                    tIcon(ctx, i, r[0] + 7, r[1] + 7, col);
-                }
+                hov[i] += ((inside(mx / s(), my / s(), r[0], r[1], r[2], r[3]) ? 1 : 0) - hov[i]) * step(0.5f);
+                soft(ctx, r[0], r[1], r[2], r[3], 4, net.minecraft.util.math.ColorHelper.lerp(hov[i], 0xA812141C, 0xD82C303C));
+                center(ctx, t(label[i]), r[0] + r[2] / 2f, r[1] + 3, 0.9f, 0xFFE6E6EE);
             }
-            chip(ctx, client.getSession().getUsername(), 6, 8);
-            chip(ctx, "delvia.sun", c - chipW("delvia.sun") / 2, 8);
-            int bot = (int) (height / s()) - 20;
-            chip(ctx, "Delvia " + GAME, 6, bot);
-            String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
-            chip(ctx, time, w - chipW(time) - 6, bot);
+            ctx.drawText(textRenderer, t(client.getSession().getUsername()), 8, 10, 0xFFC9CAD4, false);
+            center(ctx, t("delvia.fun"), c, 10, 0.9f, 0xFFC9CAD4);
+            String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            center(ctx, t(time), w - 20, bot, 0.9f, 0xFF9EA0AC);
             m.popMatrix();
-            super.render(ctx, mx, my, delta);   // widgets (the Accounts button) on top
         }
 
         @Override
         public boolean mouseClicked(Click click, boolean doubled) {
-            if (super.mouseClicked(click, doubled)) return true;
-            if (click.button() != 0) return false;
-            for (int i = 0; i < 8; i++) {
+            boolean back = click.button() == 1;
+            if (click.button() != 0 && !back) return false;
+            for (int i = 0; i < 6; i++) {
                 int[] r = rect(i);
                 if (!inside(click.x() / s(), click.y() / s(), r[0], r[1], r[2], r[3])) continue;
+                if (back && i != 2) return false;
                 switch (i) {
-                    case 0 -> client.setScreen(new SelectWorldScreen(this));
-                    case 1 -> client.setScreen(new MultiplayerScreen(this));
-                    case 2, 3 -> client.setScreen(new OptionsScreen(this, client.options));
-                    case 4 -> { ruLang = !ruLang; save(); }
-                    case 5 -> client.setScreen(new Editor());
-                    case 6 -> client.setScreen(new net.minecraft.client.gui.screen.option.AccessibilityOptionsScreen(this, client.options));
-                    default -> client.scheduleStop();
+                    case 0 -> client.setScreen(new MultiplayerScreen(this));
+                    case 1 -> client.setScreen(new SelectWorldScreen(this));
+                    case 2 -> {
+                        BACKDROP.s("style").val = BACKDROP.on ? (BACKDROP.i("style") + (back ? THEMES.length - 1 : 1)) % THEMES.length : 3;
+                        BACKDROP.on = true;
+                        save();
+                    }
+                    case 3 -> client.setScreen(new OptionsScreen(this, client.options));
+                    case 4 -> client.scheduleStop();
+                    default -> client.setScreen(new Accounts(this));
                 }
                 return true;
             }
