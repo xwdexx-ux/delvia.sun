@@ -75,40 +75,45 @@ processResources {
         def sun = new java.awt.image.BufferedImage(S, S, java.awt.image.BufferedImage.TYPE_INT_ARGB)
         def g = sun.createGraphics()
         hints(g)
-        double cx = S / 2d, cy = S / 2d, R = 54d
-        def ringAt = new java.awt.geom.AffineTransform()
-        ringAt.rotate(Math.toRadians(-24d), cx, cy)
-        def arc = { double start ->
-            def a = new java.awt.geom.Arc2D.Double(cx - 104d, cy - 29d, 208d, 58d, start, 180d, java.awt.geom.Arc2D.OPEN)
-            return ringAt.createTransformedShape(a)
-        }
-        // soft glow
-        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Double(cx, cy), 104f,
+        double cx = S / 2d, cy = S / 2d
+        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Double(cx, cy + 4), 120f,
                 [0f, 0.55f, 1f] as float[],
-                [new java.awt.Color(255, 176, 58, 128), new java.awt.Color(255, 154, 60, 36), new java.awt.Color(255, 154, 60, 0)] as java.awt.Color[]))
-        g.fill(new java.awt.geom.Ellipse2D.Double(cx - 104, cy - 104, 208, 208))
-        // back half of the ring (upper arc)
-        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.40f))
-        g.setColor(new java.awt.Color(255, 244, 220))
-        g.setStroke(new java.awt.BasicStroke(2.6f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
-        g.draw(arc(0d))
-        g.setComposite(java.awt.AlphaComposite.SrcOver)
-        // the sphere: bright cream core fading to amber
-        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Double(cx, cy), (float) (R * 1.2d),
-                new java.awt.geom.Point2D.Double(cx - 6, cy - 9),
-                [0f, 0.5f, 1f] as float[],
-                [new java.awt.Color(255, 246, 210), new java.awt.Color(255, 214, 110), new java.awt.Color(255, 176, 58)] as java.awt.Color[],
-                java.awt.MultipleGradientPaint.CycleMethod.NO_CYCLE))
-        g.fill(new java.awt.geom.Ellipse2D.Double(cx - R, cy - R, 2 * R, 2 * R))
-        // front half of the ring (lower arc)
-        g.setColor(new java.awt.Color(255, 247, 230))
-        g.setStroke(new java.awt.BasicStroke(3.4f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
-        g.draw(arc(180d))
-        // four-point sparkle
-        def sp = new java.awt.geom.Path2D.Double()
-        sp.moveTo(196, 50); sp.quadTo(198, 64, 212, 66); sp.quadTo(198, 68, 196, 82); sp.quadTo(194, 68, 180, 66); sp.quadTo(194, 64, 196, 50); sp.closePath()
-        g.setColor(new java.awt.Color(255, 242, 200))
-        g.fill(sp)
+                [new java.awt.Color(45, 212, 191, 110), new java.awt.Color(45, 212, 191, 30), new java.awt.Color(45, 212, 191, 0)] as java.awt.Color[]))
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx - 124, cy - 120, 248, 248))
+        g.setColor(new java.awt.Color(126, 242, 226))
+        g.setStroke(new java.awt.BasicStroke(11.5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND))
+        def gp
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(128, 213.8)
+        gp.lineTo(128, 85.8)
+        g.draw(gp)
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(99.8, 240.9)
+        gp.lineTo(128, 213.8)
+        gp.lineTo(156.2, 240.9)
+        g.draw(gp)
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(58.9, 116.5)
+        gp.lineTo(128, 152.3)
+        gp.lineTo(197.1, 116.5)
+        g.draw(gp)
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(20, 121.6)
+        gp.lineTo(58.9, 116.5)
+        gp.lineTo(46.1, 77.1)
+        g.draw(gp)
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(236, 121.6)
+        gp.lineTo(197.1, 116.5)
+        gp.lineTo(209.9, 77.1)
+        g.draw(gp)
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(87, 55)
+        gp.lineTo(128, 85.8)
+        gp.lineTo(169, 55)
+        g.draw(gp)
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(51.2, 55)
+        gp.lineTo(87, 55)
+        gp.lineTo(87, 14.1)
+        g.draw(gp)
+        gp = new java.awt.geom.Path2D.Double(); gp.moveTo(204.8, 55)
+        gp.lineTo(169, 55)
+        gp.lineTo(169, 14.1)
+        g.draw(gp)
         g.dispose()
         def logoFile = new File(gui, 'logo.png')
         javax.imageio.ImageIO.write(sun, 'png', logoFile)
@@ -123,7 +128,7 @@ processResources {
         catch (Throwable t) { wf = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 76) }
         def frc = wg.getFontRenderContext()
         double tracking = 3d
-        def parts = [['delvia', new java.awt.Color(255, 246, 232)], ['.fun', new java.awt.Color(255, 176, 58)]]
+        def parts = [['delvia', new java.awt.Color(255, 246, 232)], ['.fun', new java.awt.Color(58, 255, 225)]]
         double total = 0
         parts.each { p -> p[0].each { ch -> total += wf.createGlyphVector(frc, ch as String).getLogicalBounds().width + tracking } }
         total -= tracking
