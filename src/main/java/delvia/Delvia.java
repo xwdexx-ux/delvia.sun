@@ -163,7 +163,7 @@ public class Delvia implements ClientModInitializer {
     static final Mod TRACERS = mod("tracers", "Tracers", 0, false, false, false,
             slider("range", "Range", 10, 128, 64), mode("from", "From", 0, "Center", "Bottom"),
             mode("color", "Color", 1, COLORN));
-    static final Mod WATERMARK = mod("watermark", "Watermark", 1, true, true, true, bool("mirror", "Mirror", false));
+    static final Mod WATERMARK = mod("watermark", "Watermark", 1, true, true, true, bool("mirror", "Mirror", false), bool("nick", "Show nickname", true));
     static final Mod INVENTORY = mod("inventory", "Inventory", 1, true, true, false);
     static final Mod ARMOR = mod("armor", "Armor", 1, true, true, false, bool("pct", "Percent", true));
     static final Mod KEYS = mod("keys", "Keystrokes", 1, true, true, false);
@@ -986,11 +986,11 @@ public class Delvia implements ClientModInitializer {
     static void watermark(DrawContext ctx, MinecraftClient mc, int sw) {
         PlayerListEntry entry = mc.getNetworkHandler() == null ? null
                 : mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-        String brand = "delvia.fun", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
+        String brand = WATERMARK.b("nick") ? mc.getSession().getUsername() : "", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
         var tr = mc.textRenderer;
         float ts = 1.15f; // text is a little larger than the standard HUD text
         int bwid = Math.round(tr.getWidth(t(brand)) * ts), msW = Math.round(tr.getWidth(t(ms)) * ts), fpsW = Math.round(tr.getWidth(t(fps)) * ts);
-        int w = 7 + 11 + 5 + bwid + 7 + msW + 5 + fpsW + 8, h = 17;
+        int g1 = brand.isEmpty() ? 0 : 7, w = 7 + 11 + 5 + bwid + g1 + msW + 5 + fpsW + 8, h = 17;
         boolean mir = WATERMARK.b("mirror");
         // centred on the real (scaled) width, and the saved drag offset is cancelled out so the plate always sits in the middle
         float sc = hudScale() * (WATERMARK.movable ? WATERMARK.scale : 1f);
@@ -999,7 +999,7 @@ public class Delvia implements ClientModInitializer {
         int a = (int) WATERMARK.s("alpha").val * 255 / 100;
         soft(ctx, 0, 0, w, h, 8, (Math.max(a, 225) << 24) | 0x15131C);
         sun(ctx, mir ? w - 12.5f : 12.5f, h / 2f, 11);
-        int bx = mir ? 8 : 24, mx = bx + bwid + 7, fx = mx + msW + 5;
+        int bx = mir ? 8 : 24, mx = bx + bwid + g1, fx = mx + msW + 5;
         float ty = (h - 8 * ts) / 2f + 0.5f;
         wmText(ctx, tr, t(brand), bx, ty, ts, WHITE);
         wmText(ctx, tr, t(ms), mx, ty, ts, 0xFFDAD8E4);
@@ -1610,6 +1610,20 @@ public class Delvia implements ClientModInitializer {
             boolean load = screen instanceof net.minecraft.client.gui.screen.multiplayer.ConnectScreen
                     || screen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> chatScroll(s, mx, my, ver));
+            if (screen instanceof net.minecraft.client.gui.screen.option.OptionsScreen) {
+                var all = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
+                for (var b : new ArrayList<>(all)) {
+                    if (b instanceof net.minecraft.client.gui.widget.ButtonWidget bw
+                            && bw.getMessage().getContent() instanceof net.minecraft.text.TranslatableTextContent tc
+                            && tc.getKey().equals("options.video")) {
+                        bw.visible = false;
+                        bw.active = false;
+                        all.add(net.minecraft.client.gui.widget.ButtonWidget.builder(bw.getMessage(),
+                                        x -> mc.setScreen(new net.minecraft.client.gui.screen.option.VideoOptionsScreen(screen, mc, mc.options)))
+                                .dimensions(bw.getX(), bw.getY(), bw.getWidth(), bw.getHeight()).build());
+                    }
+                }
+            }
             boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
             if (!load && !esc && !(screen instanceof DelviaTitle) && !(screen instanceof Accounts)) return;
             if (!load) {
@@ -1618,14 +1632,14 @@ public class Delvia implements ClientModInitializer {
                     for (var b : btns) { b.setWidth(72); b.setHeight(14); b.setX(screen.width - 78); b.setY(8); }
                 } else {
                     // the whole button block shrinks uniformly around its top row, so rows and columns stay aligned
-                    final double f = 0.74, cx0 = screen.width / 2.0;
+                    final double f = esc ? Math.max(1.0, Math.min(1.5, screen.height / 300.0)) : 0.74, cx0 = screen.width / 2.0;
                     double pivot = Double.MAX_VALUE;
                     for (var b : btns) if (b instanceof net.minecraft.client.gui.widget.ButtonWidget && b.getWidth() > 30)
                         pivot = Math.min(pivot, b.getY() + b.getHeight() / 2.0);
                     for (var b : btns) {
                         if (!(b instanceof net.minecraft.client.gui.widget.ButtonWidget) || b.getWidth() <= 30) continue;
                         double bcx = b.getX() + b.getWidth() / 2.0, bcy = b.getY() + b.getHeight() / 2.0;
-                        int nw = Math.max(40, (int) Math.round(b.getWidth() * f)), nh = 14;
+                        int nw = Math.max(40, (int) Math.round(b.getWidth() * f)), nh = esc ? (int) Math.round(20 * f) : 14;
                         b.setWidth(nw);
                         b.setHeight(nh);
                         b.setX((int) Math.round(cx0 + (bcx - cx0) * f - nw / 2.0));
@@ -1645,7 +1659,9 @@ public class Delvia implements ClientModInitializer {
                         BTN_HOVER.put(b, cur);
                         glass(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 2, cur);
                         Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
-                        ctx.drawText(mc.textRenderer, label, b.getX() + (b.getWidth() - mc.textRenderer.getWidth(label)) / 2, b.getY() + (b.getHeight() - 8) / 2 + 0, b.active ? WHITE : 0xFF6E6880, false);
+                        float ts = esc ? (float) Math.max(1.0, Math.min(1.5, s.height / 300.0)) : 1f;
+                        float lw = mc.textRenderer.getWidth(label) * ts;
+                        wmText(ctx, mc.textRenderer, label, b.getX() + (b.getWidth() - lw) / 2f, b.getY() + (b.getHeight() - 8 * ts) / 2f + 0.5f, ts, b.active ? WHITE : 0xFF6E6880);
                     }
                 }
             });
@@ -2130,9 +2146,9 @@ public class Delvia implements ClientModInitializer {
 
     static class Editor extends Screen {
         private static final int SP = 130, DW = 316, DH = 198, ROW = 27, CH = 22;
-        private int tab = 1, rsX, page = 0;
+        private static int tab = 1, page = 0, scroll, setScroll;
+        private int rsX;
         private Mod settingsMod, dragMod, resizeMod;
-        private int setScroll;
         private float setAnim, slideY;
         private double wheelAcc, setWheel;
         private int sc() { return Math.round(setAnim); }
@@ -2140,7 +2156,6 @@ public class Delvia implements ClientModInitializer {
         private Setting sliding;
         private double restX, restY;
         private String query = "";
-        private int scroll;
         private TextFieldWidget search;
 
         Editor() {
@@ -2305,7 +2320,7 @@ public class Delvia implements ClientModInitializer {
             if (list.isEmpty()) {
                 ctx.drawText(textRenderer, t(query.isEmpty() ? "Coming soon" : "Nothing found"), x + 12, y + 42, GREY, false);
             }
-            slideY -= slideY * step(0.3f);
+            slideY -= slideY * step(0.14f);
             if (Math.abs(slideY) < 0.2f) slideY = 0f;
             mt.pushMatrix();
             mt.translate(0, slideY);
@@ -2553,7 +2568,7 @@ public class Delvia implements ClientModInitializer {
             wheelAcc -= steps;
             int old = scroll;
             scroll = Math.max(0, Math.min(max, scroll - Integer.signum(steps)));
-            slideY = Math.max(-ROW, Math.min(ROW, slideY + (scroll - old) * ROW * 0.7f));
+            slideY = Math.max(-ROW, Math.min(ROW, slideY + (scroll - old) * ROW));
             return true;
         }
 
