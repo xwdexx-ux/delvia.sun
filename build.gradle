@@ -45,7 +45,7 @@ processResources {
         }
         // Delvia UI text only (HUD, menus): small Open Sans, always rasterised at 8x so it stays smooth when scaled down.
         // The vanilla Minecraft font (chat, nicknames, vanilla screens) is NOT overridden.
-        (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"delvia:opensans.ttf","size":7.0,"oversample":8},{"type":"reference","id":"minecraft:default"}]}' }
+        (1..8).each { o -> new File(font, "ui${o}.json").text = '{"providers":[{"type":"ttf","file":"delvia:opensans.ttf","size":7.0,"oversample":${o}},{"type":"reference","id":"minecraft:default"}]}' }
 
         def hints = { java.awt.Graphics2D g ->
             g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)

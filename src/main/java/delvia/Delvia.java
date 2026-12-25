@@ -242,7 +242,7 @@ public class Delvia implements ClientModInitializer {
     }
     public static Style ui() {
         // always the same 8x oversampled face: text width measured for a box equals the width that is drawn
-        int o = Math.max(2, Math.min(6, (int) MinecraftClient.getInstance().getWindow().getScaleFactor()));
+        int o = Math.max(2, Math.min(8, Math.round((float) MinecraftClient.getInstance().getWindow().getScaleFactor() * textScale)));
         return FONTS.computeIfAbsent(o, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui" + k))));
     }
     static final Style UI_OLD = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui")));
@@ -912,8 +912,13 @@ public class Delvia implements ClientModInitializer {
     // Ставит элемент на место, не даёт уехать за экран и включает его масштаб
     static final float HUD_SCALE = 0.8f;
 
+    static Screen lastScreen;
+    static long lastSwap;
+    static float textScale = 1f; // scale of the element being drawn; picks the matching font sharpness
+
     static void begin(DrawContext ctx, Mod m, int x, int y, int w, int h) {
         float sc = hudScale() * (m.movable ? m.scale : 1f);
+        textScale = sc;
         pix = 8;
         int ox = m.movable ? m.ox : 0, oy = m.movable ? m.oy : 0;
         int sw = Math.round(w * sc), sh = Math.round(h * sc);
@@ -1594,6 +1599,7 @@ public class Delvia implements ClientModInitializer {
 
         @Override
         public void render(DrawContext ctx, int mx, int my, float delta) {
+            textScale = 1f;
             super.render(ctx, mx, my, delta);
             Text now = Text.literal("Сейчас: " + client.getSession().getUsername());
             ctx.drawText(textRenderer, now, (width - textRenderer.getWidth(now)) / 2, 24, WHITE, false);
@@ -1610,20 +1616,14 @@ public class Delvia implements ClientModInitializer {
             boolean load = screen instanceof net.minecraft.client.gui.screen.multiplayer.ConnectScreen
                     || screen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> chatScroll(s, mx, my, ver));
-            if (screen instanceof net.minecraft.client.gui.screen.option.OptionsScreen) {
-                var all = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
-                for (var b : new ArrayList<>(all)) {
-                    if (b instanceof net.minecraft.client.gui.widget.ButtonWidget bw
-                            && bw.getMessage().getContent() instanceof net.minecraft.text.TranslatableTextContent tc
-                            && tc.getKey().equals("options.video")) {
-                        bw.visible = false;
-                        bw.active = false;
-                        all.add(net.minecraft.client.gui.widget.ButtonWidget.builder(bw.getMessage(),
-                                        x -> mc.setScreen(new net.minecraft.client.gui.screen.option.VideoOptionsScreen(screen, mc, mc.options)))
-                                .dimensions(bw.getX(), bw.getY(), bw.getWidth(), bw.getHeight()).build());
-                    }
-                }
+            String cn = screen.getClass().getName().toLowerCase();
+            if (cn.contains("sodium") && cn.contains("option") && lastScreen != null && System.currentTimeMillis() - lastSwap > 800) {
+                lastSwap = System.currentTimeMillis();
+                Screen parent = lastScreen;
+                mc.execute(() -> mc.setScreen(new net.minecraft.client.gui.screen.option.VideoOptionsScreen(parent, mc, mc.options)));
+                return;
             }
+            if (!cn.contains("sodium")) lastScreen = screen;
             boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
             if (!load && !esc && !(screen instanceof DelviaTitle) && !(screen instanceof Accounts)) return;
             if (!load) {
@@ -1632,7 +1632,7 @@ public class Delvia implements ClientModInitializer {
                     for (var b : btns) { b.setWidth(72); b.setHeight(14); b.setX(screen.width - 78); b.setY(8); }
                 } else {
                     // the whole button block shrinks uniformly around its top row, so rows and columns stay aligned
-                    final double f = esc ? Math.max(1.0, Math.min(1.5, screen.height / 300.0)) : 0.74, cx0 = screen.width / 2.0;
+                    final double f = esc ? Math.max(1.0, Math.min(1.15, screen.height / 450.0)) : 0.74, cx0 = screen.width / 2.0;
                     double pivot = Double.MAX_VALUE;
                     for (var b : btns) if (b instanceof net.minecraft.client.gui.widget.ButtonWidget && b.getWidth() > 30)
                         pivot = Math.min(pivot, b.getY() + b.getHeight() / 2.0);
@@ -1648,6 +1648,7 @@ public class Delvia implements ClientModInitializer {
                 }
             }
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
+                textScale = 1f;
                 if (load) loadingScene(ctx, s.width, s.height, 1f);
                 else if (esc) pauseOverlay(ctx, s.width, s.height);
                 for (var b : net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(s)) {
@@ -1657,9 +1658,12 @@ public class Delvia implements ClientModInitializer {
                         float cur = BTN_HOVER.getOrDefault(b, 0f);
                         cur += ((b.isHovered() && b.active ? 1f : 0f) - cur) * step(0.45f);
                         BTN_HOVER.put(b, cur);
-                        glass(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 2, cur);
+                        if (esc) {
+                            soft(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, net.minecraft.util.math.ColorHelper.lerp(cur, 0xC00F1317, 0xE02A3338));
+                            if (cur > 0.03f) ctx.fill(b.getX() + 1, b.getY() + 6, b.getX() + 3, b.getY() + b.getHeight() - 6, ((int) (255 * cur) << 24) | 0x2DD4BF);
+                        } else glass(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 2, cur);
                         Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
-                        float ts = esc ? (float) Math.max(1.0, Math.min(1.5, s.height / 300.0)) : 1f;
+                        float ts = esc ? (float) Math.max(1.0, Math.min(1.15, s.height / 450.0)) : 1f;
                         float lw = mc.textRenderer.getWidth(label) * ts;
                         wmText(ctx, mc.textRenderer, label, b.getX() + (b.getWidth() - lw) / 2f, b.getY() + (b.getHeight() - 8 * ts) / 2f + 0.5f, ts, b.active ? WHITE : 0xFF6E6880);
                     }
@@ -2650,6 +2654,7 @@ public class Delvia implements ClientModInitializer {
 
         @Override
         public void render(DrawContext ctx, int mx, int my, float delta) {
+            textScale = 1f;
             backdrop(ctx, width, height);
             var m = ctx.getMatrices();
             m.pushMatrix();
