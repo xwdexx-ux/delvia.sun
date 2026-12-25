@@ -242,7 +242,8 @@ public class Delvia implements ClientModInitializer {
     }
     public static Style ui() {
         // always the same 8x oversampled face: text width measured for a box equals the width that is drawn
-        return FONTS.computeIfAbsent(8, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui8"))));
+        int o = Math.max(2, Math.min(6, (int) MinecraftClient.getInstance().getWindow().getScaleFactor()));
+        return FONTS.computeIfAbsent(o, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui" + k))));
     }
     static final Style UI_OLD = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui")));
     static boolean ruLang = false;
@@ -1445,16 +1446,26 @@ public class Delvia implements ClientModInitializer {
 
     // top, bottom, glow (rgb), particles (rgb), speed
     static final int[][] FLAT = {
-        {0xFF2B1B45, 0xFF247A5B, 0x3AFFCE, 0xA0FFF1, 0},
+        {0xFF2B1B45, 0xFF7A3424, 0xFF8A3A, 0xFFD9A0, -7},
         {0xFF0A2238, 0xFF03101C, 0x2A9AD0, 0x9FE6FF, -10},
-        {0xFF2A0808, 0xFF100303, 0x14FFB0, 0x30FFCF, -18},
+        {0xFF2A0808, 0xFF100303, 0xFF4A14, 0xFF8A30, -18},
         {0xFF120A1E, 0xFF050308, 0x8A4BD0, 0xD7A8FF, -6},
         {0xFF1B2A3E, 0xFF0C121C, 0xA8D0FF, 0xFFFFFF, 22},
         {0xFF35182E, 0xFF140A14, 0xFF7AB0, 0xFFB7D2, 16},
         {0xFF0B2A1E, 0xFF04110C, 0x20C070, 0x9CFFC8, -8},
-        {0xFF2E0C16, 0xFF0E0408, 0xD01840, 0xFF8098, 0},
+        {0xFF2E0C16, 0xFF0E0408, 0xD01840, 0xFF8098, -9},
         {0xFF2A2148, 0xFF100C20, 0x9A8CFF, 0xD8D0FF, 5},
-        {0xFF1E2024, 0xFF0A0B0D, 0x808890, 0xC8CCD4, 0}};
+        {0xFF1E2024, 0xFF0A0B0D, 0x808890, 0xC8CCD4, 5}};
+
+    // slow drifting mist: soft light patches that float across the picture (every theme uses it)
+    static void mist(DrawContext ctx, int w, int h, int rgb, int alpha) {
+        double t = System.currentTimeMillis() / 1000.0;
+        for (int i = 0; i < 4; i++) {
+            float x = (float) (((i * 0.31 + t * (0.004 + i * 0.0015)) % 1.3) - 0.15) * w;
+            float y = h * (0.42f + 0.16f * i) + (float) Math.sin(t * 0.2 + i) * h * 0.02f;
+            sprite(ctx, GLOW, x, y, w * 0.6f, (alpha << 24) | rgb);
+        }
+    }
 
     static void backdrop(DrawContext ctx, int w, int h) {
         int style = BACKDROP.i("style");
@@ -1462,18 +1473,21 @@ public class Delvia implements ClientModInitializer {
         ctx.fillGradient(0, 0, w, h, 0xFF150C28, 0xFF06040C);
         if (BACKDROP.on && style == 3) {
             var m = ctx.getMatrices();
-            float k = Math.max(w / 1440f, h / 610f);
+            double t = System.currentTimeMillis() / 1000.0;
+            float k = Math.max(w / 1440f, h / 610f) * (1.05f + 0.012f * (float) Math.sin(t * 0.18));
             m.pushMatrix();
-            m.translate((w - 1440 * k) / 2, (h - 610 * k) / 2);
+            m.translate((w - 1440 * k) / 2 + (float) Math.sin(t * 0.11) * w * 0.006f, (h - 610 * k) / 2 + (float) Math.cos(t * 0.13) * h * 0.004f);
             m.scale(k, k);
             ctx.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.of("delvia", "textures/gui/bg_forest.png"), 0, 0, 0, 0, 1440, 610, 1440, 610);
             m.popMatrix();
+            mist(ctx, w, h, 0xFFFFFF, 0x14);
             return;
         }
         if (BACKDROP.on && style >= 5 && style - 5 < FLAT.length) {
             int[] f = FLAT[style - 5];
             ctx.fillGradient(0, 0, w, h, f[0], f[1]);
-            sprite(ctx, GLOW, w * 0.5f, h * 1.02f, w * 1.1f, 0x30000000 | f[2]);
+            sprite(ctx, GLOW, w * 0.5f, h * 1.02f, w * 1.1f, ((0x28 + (int) (0x10 * Math.sin(System.currentTimeMillis() / 2500.0))) << 24) | f[2]);
+            mist(ctx, w, h, f[3], 0x10);
             double sec = System.currentTimeMillis() % 1000000L / 1000.0;
             for (int i = 0; i < 70; i++) {
                 int hash = (i + 1) * 0x9E3779B1;
@@ -1484,7 +1498,7 @@ public class Delvia implements ClientModInitializer {
             }
             return;
         }
-        if (BACKDROP.on && style == 4) { ctx.fillGradient(0, 0, w, h, 0xFF10141C, 0xFF07090C); return; }
+        if (BACKDROP.on && style == 4) { ctx.fillGradient(0, 0, w, h, 0xFF10141C, 0xFF07090C); mist(ctx, w, h, 0x7090C0, 0x12); return; }
         if (BACKDROP.on) {
             if (style == 0) {
                 int[] cols = {0x2C6A3FD0, 0x203AFFDA, 0x264A2A9C, 0x1A3CFFC6};
@@ -2147,7 +2161,7 @@ public class Delvia implements ClientModInitializer {
         // the window is drawn at a fixed share of the screen (about 46% of its height, like Pulse)
         private float k() {
             // compact: the window takes about a third of the screen height and never exceeds the screen
-            float k = Math.max(0.4f, Math.min(1.2f, 0.32f * height / DH));
+            float k = Math.max(0.5f, Math.min(1.8f, 0.5f * height / DH));
             return Math.min(k, Math.min((height - 6f) / DH, (width - 6f) / DW));
         }
         private boolean closing, shiftArmed, shiftDown, closeQueued;
@@ -2523,17 +2537,17 @@ public class Delvia implements ClientModInitializer {
         public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
             if (settingsMod != null && in(mx / k(), my / k(), spX(), spY(settingsMod), SP, viewH(settingsMod))) {
                 int most = panelH(settingsMod) - viewH(settingsMod);
-                setWheel += vertical;
+                setWheel += vertical * 0.6;
                 int steps = (int) setWheel;
                 if (steps == 0) return true;
                 setWheel -= steps;
-                setScroll = Math.max(0, Math.min(most, setScroll - steps * 16));
+                setScroll = Math.max(0, Math.min(most, setScroll - steps * 12));
                 picking = null;
                 return true;
             }
             if (resizeHud(mx, my, vertical)) return true;
             int rows = (list().size() + 1) / 2, max = Math.max(0, rows - cap() / 2);
-            wheelAcc += vertical;
+            wheelAcc += vertical * 0.5;
             int steps = (int) wheelAcc;
             if (steps == 0) return true;
             wheelAcc -= steps;
@@ -2594,7 +2608,7 @@ public class Delvia implements ClientModInitializer {
         private static final String[] THEMES = {"Cosmos", "Aurora", "Waves", "Forest", "Midnight", "Sunset", "Ocean", "Nether", "End", "Snow", "Sakura", "Emerald", "Crimson", "Lavender", "Graphite"};
         private final float[] hov = new float[6];
 
-        private float s() { return Math.max(0.5f, Math.min(1f, Math.min(height / 360f, width / 400f))); }
+        private float s() { return Math.max(0.5f, Math.min(1.6f, Math.min(height / 360f, width / 400f))); }
         private int oy() { return Math.max(0, (int) ((height / s() - 360) / 2)); }
         // 0 multiplayer, 1 singleplayer, 2 theme, 3 options, 4 exit, 5 accounts
         private int[] rect(int i) {
