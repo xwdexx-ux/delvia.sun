@@ -203,6 +203,7 @@ public class Delvia implements ClientModInitializer {
     static final Mod TNT = mod("tnt", "TNT", 1, true, true, false);
     static final Mod USEPROG = mod("useprog", "Use Progress", 1, true, true, false);
     static final Mod TITLEMENU = mod("titlemenu", "Main Menu", 0, false, false, true);
+    static final Mod ESCMENU = mod("escmenu", "Esc Menu", 0, true, false, true);
     static final Mod FULLBRIGHT = mod("fullbright", "Fullbright", 2, false, false, false);
 
     static final Mod FREELOOK = mod("freelook", "Free Look", 2, false, false, true);
@@ -535,6 +536,15 @@ public class Delvia implements ClientModInitializer {
             if (TITLEMENU.on && screen.getClass() == TitleScreen.class) {
                 client.setScreen(new DelviaTitle());
                 return;
+            }
+            if (screen.getClass() == TitleScreen.class) {
+                var tb = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
+                tb.add(net.minecraft.client.gui.widget.ButtonWidget.builder(Text.literal(tr("Accounts")), x -> client.setScreen(new Accounts(screen)))
+                        .dimensions(screen.width - 76, 6, 70, 16).build());
+                tb.add(net.minecraft.client.gui.widget.ButtonWidget.builder(Text.literal("Menu: Minecraft"), x -> { TITLEMENU.on = true; save(); client.setScreen(new DelviaTitle()); })
+                        .dimensions(screen.width - 76 - 96, 6, 90, 16).build());
+                tb.add(net.minecraft.client.gui.widget.ButtonWidget.builder(Text.literal("Esc: " + (ESCMENU.on ? "Delvia" : "Minecraft")), x -> { ESCMENU.on = !ESCMENU.on; save(); x.setMessage(Text.literal("Esc: " + (ESCMENU.on ? "Delvia" : "Minecraft"))); })
+                        .dimensions(screen.width - 76 - 192, 6, 90, 16).build());
             }
             if (!(screen instanceof ChatScreen)) return;
             ScreenMouseEvents.allowMouseClick(screen).register((sc, click) -> {
@@ -1620,7 +1630,7 @@ public class Delvia implements ClientModInitializer {
                 return;
             }
             if (!cn.contains("sodium")) lastScreen = screen;
-            boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
+            boolean esc = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen && ESCMENU.on;
             if (!load && !esc && !(screen instanceof DelviaTitle) && !(screen instanceof Accounts)) return;
             if (!load) {
                 var btns = net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
@@ -1640,6 +1650,7 @@ public class Delvia implements ClientModInitializer {
                         b.setHeight(nh);
                         b.setX((int) Math.round(cx0 + (bcx - cx0) * f - nw / 2.0));
                         b.setY((int) Math.round(pivot + (bcy - pivot) * f - nh / 2.0));
+                        b.setAlpha(0f); // the original look is hidden, the Delvia look is drawn over it
                     }
                 }
             }
@@ -1655,7 +1666,7 @@ public class Delvia implements ClientModInitializer {
                         cur += ((b.isHovered() && b.active ? 1f : 0f) - cur) * step(0.45f);
                         BTN_HOVER.put(b, cur);
                         if (esc) {
-                            soft(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, net.minecraft.util.math.ColorHelper.lerp(cur, 0xC00F1317, 0xE02A3338));
+                            soft(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, net.minecraft.util.math.ColorHelper.lerp(cur, 0xEE0F1317, 0xF22A3338));
                             if (cur > 0.03f) ctx.fill(b.getX() + 1, b.getY() + 6, b.getX() + 3, b.getY() + b.getHeight() - 6, ((int) (255 * cur) << 24) | 0x2DD4BF);
                         } else glass(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 2, cur);
                         Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
@@ -2346,6 +2357,14 @@ public class Delvia implements ClientModInitializer {
                 mt.popMatrix();
             }
             mt.popMatrix();
+            int rowsAll = (list.size() + 1) / 2, rowsVis = cap() / 2;
+            if (rowsAll > rowsVis) {
+                int bx2 = x + W - 5, by2 = cardY(0), bh = rowsVis * ROW - 5;
+                float thumbH = Math.max(14f, bh * rowsVis / (float) rowsAll);
+                float pos = (scroll - slideY / ROW) / (float) (rowsAll - rowsVis);
+                round(ctx, bx2, by2, 3, bh, 1, 0x30FFFFFF);
+                round(ctx, bx2, by2 + Math.round((bh - thumbH) * Math.max(0f, Math.min(1f, pos))), 3, Math.round(thumbH), 1, ACCENT);
+            }
             int bx = barX(), by = barY();
             round(ctx, bx, by, 5 * 22 + 6, 22, 8, CARD_OFF);
             int dockX = Math.round(smooth("pageline", bx + 3 + page * 22));
@@ -2552,7 +2571,7 @@ public class Delvia implements ClientModInitializer {
         public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
             if (settingsMod != null && in(mx / k(), my / k(), spX(), spY(settingsMod), SP, viewH(settingsMod))) {
                 int most = panelH(settingsMod) - viewH(settingsMod);
-                setWheel += vertical * 0.6;
+                setWheel += vertical;
                 int steps = (int) setWheel;
                 if (steps == 0) return true;
                 setWheel -= steps;
@@ -2562,7 +2581,7 @@ public class Delvia implements ClientModInitializer {
             }
             if (resizeHud(mx, my, vertical)) return true;
             int rows = (list().size() + 1) / 2, max = Math.max(0, rows - cap() / 2);
-            wheelAcc += vertical * 0.5;
+            wheelAcc += vertical;
             int steps = (int) wheelAcc;
             if (steps == 0) return true;
             wheelAcc -= steps;
@@ -2621,7 +2640,7 @@ public class Delvia implements ClientModInitializer {
     static class DelviaTitle extends Screen {
         DelviaTitle() { super(Text.literal("Delvia")); }
         private static final String[] THEMES = {"Cosmos", "Aurora", "Waves", "Forest", "Midnight", "Sunset", "Ocean", "Nether", "End", "Snow", "Sakura", "Emerald", "Crimson", "Lavender", "Graphite"};
-        private final float[] hov = new float[6];
+        private final float[] hov = new float[8];
 
         private float s() { return Math.max(0.5f, Math.min(1.6f, Math.min(height / 360f, width / 400f))); }
         private int oy() { return Math.max(0, (int) ((height / s() - 360) / 2)); }
@@ -2630,7 +2649,8 @@ public class Delvia implements ClientModInitializer {
             int w = (int) (width / s()), c = w / 2, y = 160 + oy();
             if (i < 3) return new int[]{c - 65, y + i * 18, 130, 14};
             if (i < 5) return new int[]{i == 3 ? c - 65 : c + 2, y + 54, 63, 14};
-            return new int[]{w - 62, 8, 54, 13};
+            if (i == 5) return new int[]{w - 62, 8, 54, 13};
+            return new int[]{w - 62 - 86 * (i - 5), 8, 80, 13}; // 6: main menu style, 7: Esc style
         }
 
         @Override
@@ -2658,8 +2678,8 @@ public class Delvia implements ClientModInitializer {
             int w = (int) (width / s()), c = w / 2, bot = (int) (height / s()) - 13;
             center(ctx, t("Welcome to Delvia!"), c, 132 + oy(), 1.3f, WHITE);
             center(ctx, t("Good to see you. Have a nice game!"), c, 146 + oy(), 0.8f, 0xFFB9BCC8);
-            String[] label = {"Multiplayer", "Singleplayer", "Theme: " + THEMES[BACKDROP.i("style")], "Options", "Exit", "Accounts"};
-            for (int i = 0; i < 6; i++) {
+            String[] label = {"Multiplayer", "Singleplayer", "Theme: " + THEMES[BACKDROP.i("style")], "Options", "Exit", "Accounts", "Menu: Delvia", "Esc: " + (ESCMENU.on ? "Delvia" : "Minecraft")};
+            for (int i = 0; i < 8; i++) {
                 int[] r = rect(i);
                 hov[i] += ((inside(mx / s(), my / s(), r[0], r[1], r[2], r[3]) ? 1 : 0) - hov[i]) * step(0.5f);
                 soft(ctx, r[0], r[1], r[2], r[3], 4, net.minecraft.util.math.ColorHelper.lerp(hov[i], 0xA812141C, 0xD82C303C));
@@ -2676,7 +2696,7 @@ public class Delvia implements ClientModInitializer {
         public boolean mouseClicked(Click click, boolean doubled) {
             boolean back = click.button() == 1;
             if (click.button() != 0 && !back) return false;
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 8; i++) {
                 int[] r = rect(i);
                 if (!inside(click.x() / s(), click.y() / s(), r[0], r[1], r[2], r[3])) continue;
                 if (back && i != 2) return false;
@@ -2690,6 +2710,8 @@ public class Delvia implements ClientModInitializer {
                     }
                     case 3 -> client.setScreen(new OptionsScreen(this, client.options));
                     case 4 -> client.scheduleStop();
+                    case 6 -> { TITLEMENU.on = false; save(); client.setScreen(new TitleScreen()); }
+                    case 7 -> { ESCMENU.on = !ESCMENU.on; save(); }
                     default -> client.setScreen(new Accounts(this));
                 }
                 return true;
