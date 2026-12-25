@@ -1529,10 +1529,6 @@ public class Delvia implements ClientModInitializer {
         ctx.fillGradient(0, 0, w, h, 0x78120A24, 0x96060410);
         sprite(ctx, GLOW, w * 0.5f, h * 1.05f, w * 1.0f, 0x283AFFE1);
         fallingStars(ctx, 0, 0, w, h, 0.9, Math.max(24, Math.min(90, w * h / 8000)));
-        round(ctx, 8, 8, 82, 18, 9, 0x40A0FFF1);
-        round(ctx, 9, 9, 80, 16, 8, 0xB8140F1E);
-        sun(ctx, 19, 17, 13);
-        word(ctx, 56, 17, 54, 0xFFFFFFFF);
     }
 
     static final java.nio.file.Path ACC = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("delvia_accounts.txt");
@@ -1617,7 +1613,7 @@ public class Delvia implements ClientModInitializer {
                     || screen instanceof net.minecraft.client.gui.screen.world.LevelLoadingScreen;
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> chatScroll(s, mx, my, ver));
             String cn = screen.getClass().getName().toLowerCase();
-            if (cn.contains("sodium") && cn.contains("option") && lastScreen != null && System.currentTimeMillis() - lastSwap > 800) {
+            if (cn.contains("sodium") && (cn.contains("option") || cn.contains("video") || cn.contains("settings") || cn.contains("gui")) && lastScreen != null && System.currentTimeMillis() - lastSwap > 800) {
                 lastSwap = System.currentTimeMillis();
                 Screen parent = lastScreen;
                 mc.execute(() -> mc.setScreen(new net.minecraft.client.gui.screen.option.VideoOptionsScreen(parent, mc, mc.options)));
