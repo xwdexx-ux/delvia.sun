@@ -2240,28 +2240,41 @@ public class Delvia implements ClientModInitializer {
             return mx >= x && mx < x + w && my >= y && my < y + h;
         }
 
+        // thin line icons, one style: modules, cosmetics, profile, configs, settings
         private void icon(DrawContext ctx, int i, int cx, int cy, int c) {
             switch (i) {
                 case 0 -> {
+                    int[] kx = {-2, 2, -3};
                     for (int r = 0; r < 3; r++) {
-                        ctx.fill(cx - 5, cy - 4 + r * 4, cx + 5, cy - 3 + r * 4, c);
-                        ctx.fill(cx - 3 + r * 3, cy - 5 + r * 4, cx - 1 + r * 3, cy - 2 + r * 4, c);
+                        ctx.fill(cx - 5, cy - 4 + r * 4, cx + 6, cy - 3 + r * 4, c);
+                        round(ctx, cx + kx[r] - 1, cy - 5 + r * 4, 3, 3, 1, c);
                     }
                 }
                 case 1 -> {
-                    for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) round(ctx, cx - 5 + a * 6, cy - 5 + b * 6, 4, 4, 1, c);
+                    ctx.fill(cx, cy - 5, cx + 1, cy + 6, c);
+                    ctx.fill(cx - 5, cy, cx + 6, cy + 1, c);
+                    ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, c);
+                    ctx.fill(cx - 3, cy - 3, cx - 2, cy - 2, c);
+                    ctx.fill(cx + 3, cy - 3, cx + 4, cy - 2, c);
+                    ctx.fill(cx - 3, cy + 3, cx - 2, cy + 4, c);
+                    ctx.fill(cx + 3, cy + 3, cx + 4, cy + 4, c);
                 }
                 case 2 -> {
-                    round(ctx, cx - 2, cy - 5, 4, 4, 2, c);
-                    round(ctx, cx - 4, cy, 8, 5, 2, c);
+                    round(ctx, cx - 2, cy - 5, 5, 5, 2, c);
+                    round(ctx, cx - 4, cy + 1, 9, 5, 2, c);
                 }
                 case 3 -> {
-                    round(ctx, cx - 5, cy - 4, 10, 8, 2, c);
-                    ctx.fill(cx - 5, cy - 2, cx + 5, cy - 1, INK);
+                    round(ctx, cx - 5, cy - 5, 4, 3, 1, c);
+                    round(ctx, cx - 5, cy - 3, 11, 8, 1, c);
+                    ctx.fill(cx - 4, cy - 1, cx + 5, cy, INK);
                 }
                 default -> {
                     round(ctx, cx - 4, cy - 4, 8, 8, 4, c);
                     round(ctx, cx - 2, cy - 2, 4, 4, 2, INK);
+                    ctx.fill(cx - 1, cy - 6, cx + 1, cy - 4, c);
+                    ctx.fill(cx - 1, cy + 4, cx + 1, cy + 6, c);
+                    ctx.fill(cx - 6, cy - 1, cx - 4, cy + 1, c);
+                    ctx.fill(cx + 4, cy - 1, cx + 6, cy + 1, c);
                 }
             }
         }
@@ -2365,14 +2378,20 @@ public class Delvia implements ClientModInitializer {
                 round(ctx, bx2, by2, 3, bh, 1, 0x30FFFFFF);
                 round(ctx, bx2, by2 + Math.round((bh - thumbH) * Math.max(0f, Math.min(1f, pos))), 3, Math.round(thumbH), 1, ACCENT);
             }
-            int bx = barX(), by = barY();
-            round(ctx, bx, by, 5 * 22 + 6, 22, 8, CARD_OFF);
-            int dockX = Math.round(smooth("pageline", bx + 3 + page * 22));
-            round(ctx, dockX - 1, by + 1, 20, 20, 7, ACCENT);
-            round(ctx, dockX, by + 2, 18, 18, 6, 0xFF1C3831);
+            int by = barY(), iw = (W - 12) / 5;
+            String[] pn = {"Modules", "Cosmetics", "Profile", "Configs", "Settings"};
+            ctx.fill(x + 8, by - 4, x + W - 8, by - 3, 0x26FFFFFF);
+            int hx = Math.round(smooth("pageline", x + 6 + page * iw));
+            round(ctx, hx + 1, by, iw - 2, 22, 7, ACCENT);
+            round(ctx, hx + 2, by + 1, iw - 4, 20, 6, 0xFF1C3831);
             for (int i = 0; i < 5; i++) {
-                int ix = bx + 3 + i * 22;
-                icon(ctx, i, ix + 9, by + 11, i == page ? ACCENT : GREY);
+                int tw = textRenderer.getWidth(t(pn[i])), ix = x + 6 + i * iw + (iw - (14 + tw)) / 2;
+                icon(ctx, i, ix + 5, by + 11, i == page ? ACCENT : GREY);
+                ctx.drawText(textRenderer, t(pn[i]), ix + 14, by + 7, i == page ? WHITE : GREY, false);
+            }
+            if (page != 0 && query.isEmpty()) {
+                Text ph = t(pn[page] + " - coming soon");
+                ctx.drawText(textRenderer, ph, x + (W - textRenderer.getWidth(ph)) / 2, y + 90, GREY, false);
             }
             if (settingsMod != lastSet) { lastSet = settingsMod; setT = System.currentTimeMillis(); setScroll = 0; setAnim = 0; }
             setAnim += (setScroll - setAnim) * step(0.35f);
@@ -2521,7 +2540,7 @@ public class Delvia implements ClientModInitializer {
                     }
                 }
                 for (int i = 0; i < 5; i++) {
-                    if (in(mx, my, barX() + 3 + i * 22, barY() + 2, 18, 18)) {
+                    if (in(mx, my, left() + 6 + i * ((DW - 12) / 5), barY(), (DW - 12) / 5, 22)) {
                         page = i;
                         scroll = 0;
                         settingsMod = null;
