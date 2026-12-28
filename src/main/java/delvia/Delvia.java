@@ -243,7 +243,7 @@ public class Delvia implements ClientModInitializer {
     }
     public static Style ui() {
         // always the same 8x oversampled face: text width measured for a box equals the width that is drawn
-        int o = Math.max(2, Math.min(8, Math.round((float) MinecraftClient.getInstance().getWindow().getScaleFactor() * textScale)));
+        int o = Math.max(4, Math.min(32, Math.round((float) MinecraftClient.getInstance().getWindow().getScaleFactor() * textScale * 4f)));
         return FONTS.computeIfAbsent(o, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui" + k))));
     }
     static final Style UI_OLD = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui")));
@@ -1004,6 +1004,7 @@ public class Delvia implements ClientModInitializer {
         String brand = WATERMARK.b("nick") ? mc.getSession().getUsername() : "", ms = (entry == null ? 0 : entry.getLatency()) + " ms", fps = mc.getCurrentFps() + " FPS";
         var tr = mc.textRenderer;
         float ts = 1.15f; // text is a little larger than the standard HUD text
+        textScale = hudScale() * (WATERMARK.movable ? WATERMARK.scale : 1f) * ts;
         int bwid = Math.round(tr.getWidth(t(brand)) * ts), msW = Math.round(tr.getWidth(t(ms)) * ts), fpsW = Math.round(tr.getWidth(t(fps)) * ts);
         int g1 = brand.isEmpty() ? 0 : 7, w = 7 + 11 + 5 + bwid + g1 + msW + 5 + fpsW + 8, h = 17;
         boolean mir = WATERMARK.b("mirror");
@@ -1011,6 +1012,7 @@ public class Delvia implements ClientModInitializer {
         float sc = hudScale() * (WATERMARK.movable ? WATERMARK.scale : 1f);
         int ox = WATERMARK.movable ? WATERMARK.ox : 0;
         begin(ctx, WATERMARK, (sw - Math.round(w * sc)) / 2 - ox, 4, w, h);
+        textScale = sc * ts;
         int a = (int) WATERMARK.s("alpha").val * 255 / 100;
         soft(ctx, 0, 0, w, h, 8, (Math.max(a, 225) << 24) | 0x15131C);
         sun(ctx, mir ? w - 12.5f : 12.5f, h / 2f, 11);
@@ -1669,8 +1671,9 @@ public class Delvia implements ClientModInitializer {
                             soft(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 5, net.minecraft.util.math.ColorHelper.lerp(cur, 0xEE0F1317, 0xF22A3338));
                             if (cur > 0.03f) ctx.fill(b.getX() + 1, b.getY() + 6, b.getX() + 3, b.getY() + b.getHeight() - 6, ((int) (255 * cur) << 24) | 0x2DD4BF);
                         } else glass(ctx, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 2, cur);
-                        Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
                         float ts = esc ? (float) Math.max(1.0, Math.min(1.15, s.height / 450.0)) : 1f;
+                        textScale = ts;
+                        Text label = Text.literal(b.getMessage().getString()).setStyle(ui());
                         float lw = mc.textRenderer.getWidth(label) * ts;
                         wmText(ctx, mc.textRenderer, label, b.getX() + (b.getWidth() - lw) / 2f, b.getY() + (b.getHeight() - 8 * ts) / 2f + 0.5f, ts, b.active ? WHITE : 0xFF6E6880);
                     }
@@ -2296,6 +2299,7 @@ public class Delvia implements ClientModInitializer {
             ctx.fill(0, 0, width, height, ((int) (0x70 * Math.max(0f, Math.min(1f, open))) << 24) | 0x100A18);
             fallingStars(ctx, 0, 0, width, height, 0.5 * open, Math.max(20, Math.min(60, width * height / 12000)));
             float k = k();
+            textScale = k;
             var mt = ctx.getMatrices();
             mt.pushMatrix();
             mt.scale(k, k);
@@ -2678,7 +2682,9 @@ public class Delvia implements ClientModInitializer {
         @Override
         public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) { }
 
-        private void center(DrawContext ctx, Text text, float cx, float y, float scale, int color) {
+        private void center(DrawContext ctx, String str, float cx, float y, float scale, int color) {
+            textScale = s() * scale;
+            Text text = t(str);
             var m = ctx.getMatrices();
             m.pushMatrix();
             m.translate(cx - textRenderer.getWidth(text) * scale / 2f, y);
@@ -2695,19 +2701,20 @@ public class Delvia implements ClientModInitializer {
             m.pushMatrix();
             m.scale(s(), s());
             int w = (int) (width / s()), c = w / 2, bot = (int) (height / s()) - 13;
-            center(ctx, t("Welcome to Delvia!"), c, 132 + oy(), 1.3f, WHITE);
-            center(ctx, t("Good to see you. Have a nice game!"), c, 146 + oy(), 0.8f, 0xFFB9BCC8);
+            center(ctx, "Welcome to Delvia!", c, 132 + oy(), 1.3f, WHITE);
+            center(ctx, "Good to see you. Have a nice game!", c, 146 + oy(), 0.8f, 0xFFB9BCC8);
             String[] label = {"Multiplayer", "Singleplayer", "Theme: " + THEMES[BACKDROP.i("style")], "Options", "Exit", "Accounts", "Menu: Delvia", "Esc: " + (ESCMENU.on ? "Delvia" : "Minecraft")};
             for (int i = 0; i < 8; i++) {
                 int[] r = rect(i);
                 hov[i] += ((inside(mx / s(), my / s(), r[0], r[1], r[2], r[3]) ? 1 : 0) - hov[i]) * step(0.5f);
                 soft(ctx, r[0], r[1], r[2], r[3], 4, net.minecraft.util.math.ColorHelper.lerp(hov[i], 0xA812141C, 0xD82C303C));
-                center(ctx, t(label[i]), r[0] + r[2] / 2f, r[1] + 3, 0.9f, 0xFFE6E6EE);
+                center(ctx, label[i], r[0] + r[2] / 2f, r[1] + 3, 0.9f, 0xFFE6E6EE);
             }
+            textScale = s();
             ctx.drawText(textRenderer, t(client.getSession().getUsername()), 8, 10, 0xFFC9CAD4, false);
-            center(ctx, t("delvia.fun"), c, 10, 0.9f, 0xFFC9CAD4);
+            center(ctx, "delvia.fun", c, 10, 0.9f, 0xFFC9CAD4);
             String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
-            center(ctx, t(time), w - 20, bot, 0.9f, 0xFF9EA0AC);
+            center(ctx, time, w - 20, bot, 0.9f, 0xFF9EA0AC);
             m.popMatrix();
         }
 
