@@ -243,7 +243,7 @@ public class Delvia implements ClientModInitializer {
     }
     public static Style ui() {
         // always the same 8x oversampled face: text width measured for a box equals the width that is drawn
-        int o = Math.max(4, Math.min(32, Math.round((float) MinecraftClient.getInstance().getWindow().getScaleFactor() * textScale * 4f)));
+        int o = Math.max(2, Math.min(32, Math.round((float) MinecraftClient.getInstance().getWindow().getScaleFactor() * textScale * 4f)));
         return FONTS.computeIfAbsent(o, k -> Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui" + k))));
     }
     static final Style UI_OLD = Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("delvia", "ui")));
@@ -951,7 +951,7 @@ public class Delvia implements ClientModInitializer {
             int tw = MinecraftClient.getInstance().textRenderer.getWidth(title) + 24;
             int up = py > 16 ? -15 : h + 2;
             round(ctx, 0, up, tw, 13, 4, bg(m));
-            logo(ctx, 9, up + 1);
+            hudIcon(ctx, m.name, 9, up + 1);
             ctx.drawText(MinecraftClient.getInstance().textRenderer, title, 19, up + 2, WHITE, false);
         }
     }
@@ -1495,7 +1495,13 @@ public class Delvia implements ClientModInitializer {
             m.pushMatrix();
             m.translate((w - 1440 * k) / 2 + (float) Math.sin(t * 0.11) * w * 0.006f, (h - 610 * k) / 2 + (float) Math.cos(t * 0.13) * h * 0.004f);
             m.scale(k, k);
-            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.of("delvia", "textures/gui/bg_forest.png"), 0, 0, 0, 0, 1440, 610, 1440, 610);
+            Identifier tex = Identifier.of("delvia", "textures/gui/bg_forest.png");
+            for (int i = 0; i < 24; i++) {
+                int sy = i * 610 / 24, sh = Math.min(610 - sy, (i + 1) * 610 / 24 - sy + 1);
+                float up = 1f - (i + 0.5f) / 24f;
+                float sway = (float) (Math.sin(t * 0.8 + i * 0.32) * 9.0 + Math.sin(t * 1.7 + i * 0.17) * 3.0) * up * up;
+                ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, Math.round(sway), sy, 0, sy, 1440, sh, 1440, 610);
+            }
             m.popMatrix();
             mist(ctx, w, h, 0xFFFFFF, 0x14);
             return;
@@ -1682,8 +1688,50 @@ public class Delvia implements ClientModInitializer {
         });
     }
 
+    // small themed icon for HUD headers (a flask for potions, a clock for cooldowns, ...)
+    static void hudIcon(DrawContext ctx, String name, int cx, int top) {
+        String n = name.toLowerCase();
+        int cy = top + 5, c = ACCENT;
+        if (n.contains("potion")) {
+            ctx.fill(cx - 2, top, cx + 3, top + 1, c);
+            ctx.fill(cx - 1, top + 1, cx + 2, top + 4, c);
+            round(ctx, cx - 4, top + 3, 9, 8, 4, c);
+            round(ctx, cx - 3, top + 7, 7, 3, 1, 0xFFFF6A9A);
+        } else if (n.contains("cool")) {
+            round(ctx, cx - 5, cy - 5, 11, 11, 5, c);
+            round(ctx, cx - 4, cy - 4, 9, 9, 4, INK);
+            ctx.fill(cx, cy - 3, cx + 1, cy + 1, c);
+            ctx.fill(cx, cy, cx + 3, cy + 1, c);
+        } else if (n.contains("armor")) {
+            round(ctx, cx - 4, top, 9, 10, 3, c);
+            ctx.fill(cx - 1, top + 3, cx + 2, top + 8, INK);
+        } else if (n.contains("inventory") || n.contains("item")) {
+            for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) round(ctx, cx - 5 + a * 6, top + b * 6, 4, 4, 1, c);
+        } else if (n.contains("key")) {
+            round(ctx, cx - 5, top + 1, 11, 9, 2, c);
+            round(ctx, cx - 4, top + 2, 9, 7, 1, INK);
+            ctx.fill(cx - 2, top + 5, cx + 3, top + 6, c);
+        } else if (n.contains("target")) {
+            round(ctx, cx - 5, cy - 5, 11, 11, 5, c);
+            round(ctx, cx - 4, cy - 4, 9, 9, 4, INK);
+            round(ctx, cx - 1, cy - 1, 3, 3, 1, c);
+        } else if (n.contains("pickup")) {
+            ctx.fill(cx, top, cx + 1, top + 8, c);
+            ctx.fill(cx - 3, top + 5, cx + 4, top + 6, c);
+            ctx.fill(cx - 2, top + 6, cx + 3, top + 7, c);
+            ctx.fill(cx - 1, top + 7, cx + 2, top + 8, c);
+            ctx.fill(cx - 4, top + 9, cx + 5, top + 10, c);
+        } else if (n.contains("glow")) {
+            ctx.fill(cx, top, cx + 1, top + 11, c);
+            ctx.fill(cx - 5, cy, cx + 6, cy + 1, c);
+            ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, c);
+        } else {
+            logo(ctx, cx, top);
+        }
+    }
+
     static void header(DrawContext ctx, MinecraftClient mc, String title) {
-        logo(ctx, 10, 3);
+        hudIcon(ctx, title, 10, 3);
         ctx.drawText(mc.textRenderer, Text.literal(title).setStyle(ui()), 20, 4, WHITE, false);
     }
 
@@ -1983,6 +2031,7 @@ public class Delvia implements ClientModInitializer {
 
     // Подпись, крестик и ручка масштаба — только в редакторе HUD
     static void decorate(DrawContext ctx, Mod m) {
+        textScale = 1f;
         var tr = MinecraftClient.getInstance().textRenderer;
         int[] b = m.box;
         outline(ctx, b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, 0x66A675FF);
@@ -2160,7 +2209,8 @@ public class Delvia implements ClientModInitializer {
 
     static class Editor extends Screen {
         private static final int SP = 130, DW = 316, DH = 198, ROW = 27, CH = 22;
-        private static int tab = 1, page = 0, scroll, setScroll;
+        private static int tab = 1, page = 0, setScroll;
+        private static float scrollPos, scrollTarget;
         private int rsX;
         private Mod settingsMod, dragMod, resizeMod;
         private float setAnim, slideY;
@@ -2183,7 +2233,7 @@ public class Delvia implements ClientModInitializer {
             search.setDrawsBackground(false);
             search.setMaxLength(24);
             search.setText(query);
-            search.setChangedListener(s -> { query = s.trim().toLowerCase(); scroll = 0; });
+            search.setChangedListener(s -> { query = s.trim().toLowerCase(); scrollPos = scrollTarget = 0; });
             addDrawableChild(search);
         }
 
@@ -2218,6 +2268,7 @@ public class Delvia implements ClientModInitializer {
         private int top() { return vh() / 2 - DH / 2; }
         private int cardX(int n) { return left() + 6 + n % 2 * (colW() + 6); }
         private int cardY(int n) { return top() + 34 + n / 2 * ROW; }
+        private int cardYAt(int n) { return top() + 34 + n / 2 * ROW - Math.round(scrollPos); }
         private int tabX(int idx) {
             int x = left() + 32;
             for (int i = 0; i < idx; i++) x += textRenderer.getWidth(t(TABS[i])) + 10;
@@ -2348,19 +2399,20 @@ public class Delvia implements ClientModInitializer {
             if (list.isEmpty()) {
                 ctx.drawText(textRenderer, t(query.isEmpty() ? "Coming soon" : "Nothing found"), x + 12, y + 42, GREY, false);
             }
-            slideY -= slideY * step(0.14f);
-            if (Math.abs(slideY) < 0.2f) slideY = 0f;
-            mt.pushMatrix();
-            mt.translate(0, slideY);
-            for (int n = 0; n < cap() && n + scroll * 2 < list.size(); n++) {
-                Mod m = list.get(n + scroll * 2);
-                int rx = cardX(n), ry = cardY(n);
+            scrollPos += (scrollTarget - scrollPos) * step(0.22f);
+            if (Math.abs(scrollTarget - scrollPos) < 0.3f) scrollPos = scrollTarget;
+            int viewTop = top() + 34, viewH = cap() / 2 * ROW - 5;
+            ctx.enableScissor(x + 2, viewTop, x + W - 8, viewTop + viewH);
+            for (int n = 0; n < list.size(); n++) {
+                Mod m = list.get(n);
+                int rx = cardX(n), ry = cardYAt(n);
+                if (ry + CH < viewTop - 2 || ry > viewTop + viewH + 2) continue;
                 m.anim += ((m.on ? 1 : 0) - m.anim) * step(0.3f);
                 float hv = HOVER.getOrDefault(m, 0f);
-                hv += ((in(mouseX / k, mouseY / k, rx, ry, cw, CH) ? 1f : 0f) - hv) * step(0.35f);
+                hv += ((in(mouseX / k, mouseY / k, rx, ry, cw, CH) && mouseY / k >= viewTop && mouseY / k < viewTop + viewH ? 1f : 0f) - hv) * step(0.35f);
                 HOVER.put(m, hv);
                 mt.pushMatrix();
-                mt.translate(0, (1f - ease(listT + n * 30L)) * 16f);
+                mt.translate(0, (1f - ease(listT + Math.min(n, 12) * 30L)) * 16f);
                 if (hv > 0.02f) round(ctx, rx - 1, ry - 1, cw + 2, CH + 2, 8, ((int) (hv * 0x55) << 24) | 0xA0FFF1);
                 round(ctx, rx, ry, cw, CH, 7, net.minecraft.util.math.ColorHelper.lerp(hv * 0.6f,
                         net.minecraft.util.math.ColorHelper.lerp(m.anim, CARD_OFF, CARD_ON), 0xFF342C4C));
@@ -2373,14 +2425,15 @@ public class Delvia implements ClientModInitializer {
                 round(ctx, rx + cw - 27 + Math.round(8 * m.anim), ry + 7, 8, 8, 4, WHITE);
                 mt.popMatrix();
             }
-            mt.popMatrix();
+            ctx.disableScissor();
             int rowsAll = (list.size() + 1) / 2, rowsVis = cap() / 2;
             if (rowsAll > rowsVis) {
-                int bx2 = x + W - 5, by2 = cardY(0), bh = rowsVis * ROW - 5;
-                float thumbH = Math.max(14f, bh * rowsVis / (float) rowsAll);
-                float pos = (scroll - slideY / ROW) / (float) (rowsAll - rowsVis);
-                round(ctx, bx2, by2, 3, bh, 1, 0x30FFFFFF);
-                round(ctx, bx2, by2 + Math.round((bh - thumbH) * Math.max(0f, Math.min(1f, pos))), 3, Math.round(thumbH), 1, ACCENT);
+                int bx2 = x + W - 5, bh = viewH;
+                float maxPx = (rowsAll - rowsVis) * ROW;
+                float thumbH = Math.max(14f, bh * (float) rowsVis / rowsAll);
+                float pos = maxPx <= 0 ? 0f : scrollPos / maxPx;
+                round(ctx, bx2, viewTop, 3, bh, 1, 0x30FFFFFF);
+                round(ctx, bx2, viewTop + Math.round((bh - thumbH) * Math.max(0f, Math.min(1f, pos))), 3, Math.round(thumbH), 1, ACCENT);
             }
             int by = barY(), iw = (W - 12) / 5;
             String[] pn = {"Modules", "Cosmetics", "Profile", "Configs", "Settings"};
@@ -2424,9 +2477,9 @@ public class Delvia implements ClientModInitializer {
                 }
             } else {
                 List<Mod> l = list();
-                for (int n = 0; n < cap() && n + scroll * 2 < l.size(); n++) {
-                    String h = HELP.get(l.get(n + scroll * 2).id);
-                    if (h == null || !in(mx, my, cardX(n), cardY(n), colW(), CH)) continue;
+                for (int n = 0; n < l.size(); n++) {
+                    String h = HELP.get(l.get(n).id);
+                    if (h == null || my < top() + 34 || my > top() + 34 + cap() / 2 * ROW - 5 || !in(mx, my, cardX(n), cardYAt(n), colW(), CH)) continue;
                     Text tip = Text.literal(h).setStyle(ui());
                     int w = textRenderer.getWidth(tip) + 12, tx = (int) Math.min(mx + 8, vw() - w - 2), ty = (int) my + 10;
                     round(ctx, tx, ty, w, 15, 5, 0xF52A2340);
@@ -2537,7 +2590,7 @@ public class Delvia implements ClientModInitializer {
                     if (in(mx, my, tabX(i) - 3, y + 2, textRenderer.getWidth(t(TABS[i])) + 6, 22)) {
                         tab = i;
                         page = 0;
-                        scroll = 0;
+                        scrollPos = scrollTarget = 0;
                         settingsMod = null;
                         query = "";
                         search.setText("");
@@ -2546,7 +2599,7 @@ public class Delvia implements ClientModInitializer {
                 for (int i = 0; i < 5; i++) {
                     if (in(mx, my, left() + 6 + i * ((DW - 12) / 5), barY(), (DW - 12) / 5, 22)) {
                         page = i;
-                        scroll = 0;
+                        scrollPos = scrollTarget = 0;
                         settingsMod = null;
                         query = "";
                         search.setText("");
@@ -2554,10 +2607,10 @@ public class Delvia implements ClientModInitializer {
                 }
                 List<Mod> list = list();
                 int cw = colW();
-                for (int n = 0; n < cap() && n + scroll * 2 < list.size(); n++) {
-                    Mod m = list.get(n + scroll * 2);
-                    int rx = cardX(n), ry = cardY(n);
-                    if (!in(mx, my, rx, ry, cw, CH)) continue;
+                for (int n = 0; n < list.size(); n++) {
+                    Mod m = list.get(n);
+                    int rx = cardX(n), ry = cardYAt(n);
+                    if (my < top() + 34 || my > top() + 34 + cap() / 2 * ROW - 5 || !in(mx, my, rx, ry, cw, CH)) continue;
                     if (m.settings.length > 0 && (click.button() == 1 || mx >= rx + cw - 52 && mx < rx + cw - 30)) {
                         settingsMod = settingsMod == m ? null : m;
                     } else if (click.button() == 0) {
@@ -2603,14 +2656,9 @@ public class Delvia implements ClientModInitializer {
                 return true;
             }
             if (resizeHud(mx, my, vertical)) return true;
-            int rows = (list().size() + 1) / 2, max = Math.max(0, rows - cap() / 2);
-            wheelAcc += vertical;
-            int steps = (int) wheelAcc;
-            if (steps == 0) return true;
-            wheelAcc -= steps;
-            int old = scroll;
-            scroll = Math.max(0, Math.min(max, scroll - Integer.signum(steps)));
-            slideY = Math.max(-ROW, Math.min(ROW, slideY + (scroll - old) * ROW));
+            int rowsAll2 = (list().size() + 1) / 2, rowsVis2 = cap() / 2;
+            float maxPx2 = Math.max(0, (rowsAll2 - rowsVis2) * ROW);
+            scrollTarget = Math.max(0f, Math.min(maxPx2, scrollTarget - (float) vertical * 20f));
             return true;
         }
 
