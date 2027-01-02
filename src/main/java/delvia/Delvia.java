@@ -957,10 +957,64 @@ public class Delvia implements ClientModInitializer {
     }
 
     // ---------- отрисовка HUD ----------
+    // ---------- update notice: the launcher drops a file when a newer version is out ----------
+    static boolean updatePending, updateDismissed;
+    static long updatePolled;
+    static final int[] UPD = new int[8]; // "Restart now" and "Later" rectangles (x, y, w, h)
+
+    static void pollUpdate() {
+        long now = System.currentTimeMillis();
+        if (now - updatePolled < 3000) return;
+        updatePolled = now;
+        updatePending = java.nio.file.Files.exists(FabricLoader.getInstance().getGameDir().resolve("delvia-update.txt"));
+    }
+
+    static void updateBanner(DrawContext ctx, int sw, int y) {
+        if (!updatePending || updateDismissed) return;
+        textScale = 1f;
+        var tr = MinecraftClient.getInstance().textRenderer;
+        int w = 270, x = (sw - w) / 2;
+        soft(ctx, x - 1, y - 1, w + 2, 30, 8, 0x902DD4BF);
+        soft(ctx, x, y, w, 28, 7, 0xF2102A26);
+        ctx.drawText(tr, t("Update ready"), x + 12, y + 10, WHITE, false);
+        UPD[0] = x + 118; UPD[1] = y + 5; UPD[2] = 84; UPD[3] = 18;
+        UPD[4] = x + 208; UPD[5] = y + 5; UPD[6] = 52; UPD[7] = 18;
+        soft(ctx, UPD[0], UPD[1], UPD[2], UPD[3], 5, 0xFF2DD4BF);
+        soft(ctx, UPD[4], UPD[5], UPD[6], UPD[7], 5, 0xFF2A3338);
+        Text a = t("Restart now"), b = t("Later");
+        ctx.drawText(tr, a, UPD[0] + (UPD[2] - tr.getWidth(a)) / 2, UPD[1] + 5, 0xFF04110E, false);
+        ctx.drawText(tr, b, UPD[4] + (UPD[6] - tr.getWidth(b)) / 2, UPD[5] + 5, WHITE, false);
+    }
+
+    static boolean updateClick(double mx, double my) {
+        if (!updatePending || updateDismissed) return false;
+        if (mx >= UPD[0] && mx < UPD[0] + UPD[2] && my >= UPD[1] && my < UPD[1] + UPD[3]) { restartGame(); return true; }
+        if (mx >= UPD[4] && mx < UPD[4] + UPD[6] && my >= UPD[5] && my < UPD[5] + UPD[7]) { updateDismissed = true; return true; }
+        return false;
+    }
+
+    // the launcher sees the flag after the game closes and starts the game again with the new version
+    static void restartGame() {
+        try {
+            java.nio.file.Files.writeString(FabricLoader.getInstance().getGameDir().resolve("delvia-restart.flag"), "1");
+        } catch (Exception e) {
+            return;
+        }
+        MinecraftClient.getInstance().scheduleStop();
+    }
+
     static void draw(DrawContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null) return;
         int sw = ctx.getScaledWindowWidth(), sh = ctx.getScaledWindowHeight();
+        pollUpdate();
+        if (updatePending && !updateDismissed && !(mc.currentScreen instanceof Editor)) {
+            textScale = 1f;
+            Text note = t("Delvia update ready - press Esc");
+            int nw = mc.textRenderer.getWidth(note) + 16;
+            soft(ctx, sw - nw - 6, 6, nw, 16, 6, 0xE0102A26);
+            ctx.drawText(mc.textRenderer, note, sw - nw + 2, 10, ACCENT, false);
+        }
         boolean demo = mc.currentScreen instanceof Editor || mc.currentScreen instanceof ChatScreen;
         for (Mod m : MODS) { Arrays.fill(m.box, 0); Arrays.fill(m.xb, 0); Arrays.fill(m.hb, 0); }
         inHud = true;
@@ -1421,7 +1475,7 @@ public class Delvia implements ClientModInitializer {
     static int sw(Screen s) { return s.width; }
 
     static final Mod BACKDROP = mod("backdrop", "Menu Background", 0, false, false, true,
-            mode("style", "Style", 3, "Cosmos", "Aurora", "Waves", "Forest", "Midnight", "Sunset", "Ocean", "Nether", "End", "Snow", "Sakura", "Emerald", "Crimson", "Lavender", "Graphite"));
+            mode("style", "Style", 3, "Summer", "Autumn", "Winter", "Forest", "Spring", "Sunset", "Space"));
 
     static final int[] STAR_COLS = {0xFFA0FFF6, 0xFF6BFFEB, 0xFF3AFFE1, 0xFFD8FFFA, 0xFF8AFFED, 0xFF5AFFDB};
 
@@ -1484,62 +1538,82 @@ public class Delvia implements ClientModInitializer {
         }
     }
 
+    static final String[] THEME_NAMES = {"Summer", "Autumn", "Winter", "Forest", "Spring", "Sunset", "Space"};
+    static final String[] THEME_KEYS = {"summer", "autumn", "winter", null, "spring", "sunset", "space"};
+    static final float[] THEME_WIND = {1f, 1f, 0.5f, 0f, 1.2f, 0.8f, 0f};
+    private static final java.util.Map<String, Identifier> TEXS = new java.util.HashMap<>();
+
+    static Identifier tex(String name) {
+        return TEXS.computeIfAbsent(name, n -> Identifier.of("delvia", "textures/gui/" + n + ".png"));
+    }
+
     static void backdrop(DrawContext ctx, int w, int h) {
-        int style = BACKDROP.i("style");
-        double s = System.currentTimeMillis() % 1000000L / 1000.0;
-        ctx.fillGradient(0, 0, w, h, 0xFF150C28, 0xFF06040C);
-        if (BACKDROP.on && style == 3) {
-            var m = ctx.getMatrices();
-            double t = System.currentTimeMillis() / 1000.0;
+        int style = Math.max(0, Math.min(THEME_NAMES.length - 1, BACKDROP.i("style")));
+        ctx.fillGradient(0, 0, w, h, 0xFF0B1216, 0xFF05080A);
+        if (!BACKDROP.on) {
+            fallingStars(ctx, 0, 0, w, h, 0.95, Math.max(30, Math.min(110, w * h / 7000)));
+            return;
+        }
+        var m = ctx.getMatrices();
+        double t = System.currentTimeMillis() / 1000.0;
+        var P = RenderPipelines.GUI_TEXTURED;
+        if (style == 3) { // Forest: a photo-like scene, the trees sway in the wind
             float k = Math.max(w / 1440f, h / 610f) * (1.05f + 0.012f * (float) Math.sin(t * 0.18));
             m.pushMatrix();
             m.translate((w - 1440 * k) / 2 + (float) Math.sin(t * 0.11) * w * 0.006f, (h - 610 * k) / 2 + (float) Math.cos(t * 0.13) * h * 0.004f);
             m.scale(k, k);
-            Identifier tex = Identifier.of("delvia", "textures/gui/bg_forest.png");
+            Identifier tx = tex("bg_forest");
             for (int i = 0; i < 24; i++) {
                 int sy = i * 610 / 24, sh = Math.min(610 - sy, (i + 1) * 610 / 24 - sy + 1);
                 float up = 1f - (i + 0.5f) / 24f;
                 float sway = (float) (Math.sin(t * 0.8 + i * 0.32) * 9.0 + Math.sin(t * 1.7 + i * 0.17) * 3.0) * up * up;
-                ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, Math.round(sway), sy, 0, sy, 1440, sh, 1440, 610);
+                ctx.drawTexture(P, tx, Math.round(sway), sy, 0, sy, 1440, sh, 1440, 610);
             }
             m.popMatrix();
             mist(ctx, w, h, 0xFFFFFF, 0x14);
             return;
         }
-        if (BACKDROP.on && style >= 5 && style - 5 < FLAT.length) {
-            int[] f = FLAT[style - 5];
-            ctx.fillGradient(0, 0, w, h, f[0], f[1]);
-            sprite(ctx, GLOW, w * 0.5f, h * 1.02f, w * 1.1f, ((0x28 + (int) (0x10 * Math.sin(System.currentTimeMillis() / 2500.0))) << 24) | f[2]);
-            mist(ctx, w, h, f[3], 0x10);
-            double sec = System.currentTimeMillis() % 1000000L / 1000.0;
-            for (int i = 0; i < 70; i++) {
+        // painted scenes: sky and ground picture, drifting clouds, trees swaying in the wind
+        String key = THEME_KEYS[style];
+        float k = Math.max(w / 1280f, h / 720f) * 1.04f;
+        m.pushMatrix();
+        m.translate((w - 1280 * k) / 2 + (float) Math.sin(t * 0.11) * w * 0.004f, (h - 720 * k) / 2);
+        m.scale(k, k);
+        ctx.drawTexture(P, tex("bg_" + key), 0, 0, 0, 0, 1280, 720, 1280, 720);
+        float off = (float) ((t * (style == 6 ? 5.0 : 8.0)) % 2560.0);
+        int u = (int) off;
+        m.pushMatrix();
+        m.translate(-(off - u), 0);
+        Identifier cl = tex("clouds_" + key);
+        if (u + 1280 <= 2560) {
+            ctx.drawTexture(P, cl, 0, 0, u, 0, 1280, 324, 2560, 324);
+        } else {
+            int a1 = 2560 - u;
+            ctx.drawTexture(P, cl, 0, 0, u, 0, a1, 324, 2560, 324);
+            ctx.drawTexture(P, cl, a1, 0, 0, 0, 1280 - a1, 324, 2560, 324);
+        }
+        m.popMatrix();
+        if (THEME_WIND[style] > 0f) {
+            Identifier tr = tex("trees_" + key);
+            for (int i = 0; i < 24; i++) {
+                int sy = i * 720 / 24, sh = (i + 1) * 720 / 24 - sy;
+                float up = 1f - (i + 0.5f) / 24f;
+                float sway = (float) (Math.sin(t * 0.9 + i * 0.3) * 7.0 + Math.sin(t * 1.9 + i * 0.15) * 2.5) * up * up * THEME_WIND[style];
+                ctx.drawTexture(P, tr, Math.round(sway), sy, 0, sy, 1280, sh, 1280, 720);
+            }
+        }
+        m.popMatrix();
+        if (style == 6) { // twinkling stars and a shooting star
+            for (int i = 0; i < 90; i++) {
                 int hash = (i + 1) * 0x9E3779B1;
-                int x = (hash >>> 16) % Math.max(1, w);
-                int y = (int) Math.floorMod((long) (((hash * 0x85EBCA6B) >>> 16) + sec * f[4] * (1 + i % 3 * 0.3)), (long) Math.max(1, h));
-                int size = i % 7 == 0 ? 2 : 1;
-                ctx.fill(x, y, x + size, y + size, ((0x40 + i % 4 * 0x20) << 24) | f[3]);
+                int x = (hash >>> 16) % Math.max(1, w), y = ((hash * 0x85EBCA6B) >>> 16) % Math.max(1, h);
+                int al = 0x30 + (int) (0x80 * (0.5 + 0.5 * Math.sin(t * (0.6 + i % 5 * 0.3) + i)));
+                ctx.fill(x, y, x + 1, y + 1, (al << 24) | 0xFFFFFF);
             }
-            return;
+            fallingStars(ctx, 0, 0, w, h, 0.95, 4);
+        } else {
+            mist(ctx, w, h, 0xFFFFFF, 0x10);
         }
-        if (BACKDROP.on && style == 4) { ctx.fillGradient(0, 0, w, h, 0xFF10141C, 0xFF07090C); mist(ctx, w, h, 0x7090C0, 0x12); return; }
-        if (BACKDROP.on) {
-            if (style == 0) {
-                int[] cols = {0x2C6A3FD0, 0x203AFFDA, 0x264A2A9C, 0x1A3CFFC6};
-                for (int i = 0; i < 4; i++) {
-                    float cx = (float) (w * (0.15 + 0.23 * i) + Math.sin(s * 0.12 + i * 2) * w * 0.04);
-                    float cy = (float) (h * (0.38 + 0.12 * Math.cos(s * 0.1 + i)));
-                    sprite(ctx, GLOW, cx, cy, Math.max(w, h) * (0.55f + 0.12f * (i % 2)), cols[i]);
-                }
-                sprite(ctx, GLOW, w * 0.5f, h * 1.04f, w * 0.95f, 0x203AFFE1);
-            } else {
-                for (int x = 0; x < w; x += 4) {
-                    int y = (int) (h * (style == 1 ? 0.25 : 0.72) + Math.sin(x * 0.012 + s) * 28 + Math.sin(x * 0.031 - s * 1.7) * 12);
-                    ctx.fillGradient(x, y, x + 4, style == 1 ? y + h / 3 : h, style == 1 ? 0x443AFFE1 : 0x503CFFD6, 0x003AFFE1);
-                    if (style == 1) ctx.fillGradient(x, y + 40, x + 4, y + h / 3 + 40, 0x303CFFBE, 0x003CFFBE);
-                }
-            }
-        }
-        fallingStars(ctx, 0, 0, w, h, 0.95, Math.max(30, Math.min(110, w * h / 7000)));
     }
 
     // pause menu: crisp stars are drawn after the vanilla blur, under the (restyled) buttons
@@ -1662,10 +1736,11 @@ public class Delvia implements ClientModInitializer {
                     }
                 }
             }
+            if (esc) ScreenMouseEvents.allowMouseClick(screen).register((sc, click) -> !(click.button() == 0 && updateClick(click.x(), click.y())));
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 textScale = 1f;
                 if (load) loadingScene(ctx, s.width, s.height, 1f);
-                else if (esc) pauseOverlay(ctx, s.width, s.height);
+                else if (esc) { pauseOverlay(ctx, s.width, s.height); pollUpdate(); updateBanner(ctx, s.width, 8); }
                 for (var b : net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(s)) {
                     if (!b.visible) continue;
                     if (load) b.render(ctx, mx, my, delta);
@@ -2399,7 +2474,7 @@ public class Delvia implements ClientModInitializer {
             if (list.isEmpty()) {
                 ctx.drawText(textRenderer, t(query.isEmpty() ? "Coming soon" : "Nothing found"), x + 12, y + 42, GREY, false);
             }
-            scrollPos += (scrollTarget - scrollPos) * step(0.22f);
+            scrollPos += (scrollTarget - scrollPos) * step(0.3f);
             if (Math.abs(scrollTarget - scrollPos) < 0.3f) scrollPos = scrollTarget;
             int viewTop = top() + 34, viewH = cap() / 2 * ROW - 5;
             ctx.enableScissor(x + 2, viewTop, x + W - 8, viewTop + viewH);
@@ -2658,7 +2733,7 @@ public class Delvia implements ClientModInitializer {
             if (resizeHud(mx, my, vertical)) return true;
             int rowsAll2 = (list().size() + 1) / 2, rowsVis2 = cap() / 2;
             float maxPx2 = Math.max(0, (rowsAll2 - rowsVis2) * ROW);
-            scrollTarget = Math.max(0f, Math.min(maxPx2, scrollTarget - (float) vertical * 20f));
+            scrollTarget = Math.max(0f, Math.min(maxPx2, scrollTarget - (float) vertical * 34f));
             return true;
         }
 
@@ -2710,7 +2785,7 @@ public class Delvia implements ClientModInitializer {
 
     static class DelviaTitle extends Screen {
         DelviaTitle() { super(Text.literal("Delvia")); }
-        private static final String[] THEMES = {"Cosmos", "Aurora", "Waves", "Forest", "Midnight", "Sunset", "Ocean", "Nether", "End", "Snow", "Sakura", "Emerald", "Crimson", "Lavender", "Graphite"};
+        private static final String[] THEMES = THEME_NAMES;
         private final float[] hov = new float[8];
 
         private float s() { return Math.max(0.5f, Math.min(1.6f, Math.min(height / 360f, width / 400f))); }
@@ -2751,7 +2826,7 @@ public class Delvia implements ClientModInitializer {
             int w = (int) (width / s()), c = w / 2, bot = (int) (height / s()) - 13;
             center(ctx, "Welcome to Delvia!", c, 132 + oy(), 1.3f, WHITE);
             center(ctx, "Good to see you. Have a nice game!", c, 146 + oy(), 0.8f, 0xFFB9BCC8);
-            String[] label = {"Multiplayer", "Singleplayer", "Theme: " + THEMES[BACKDROP.i("style")], "Options", "Exit", "Accounts", "Menu: Delvia", "Esc: " + (ESCMENU.on ? "Delvia" : "Minecraft")};
+            String[] label = {"Multiplayer", "Singleplayer", "Theme: " + THEMES[Math.max(0, Math.min(THEMES.length - 1, BACKDROP.i("style")))], "Options", "Exit", "Accounts", "Menu: Delvia", "Esc: " + (ESCMENU.on ? "Delvia" : "Minecraft")};
             for (int i = 0; i < 8; i++) {
                 int[] r = rect(i);
                 hov[i] += ((inside(mx / s(), my / s(), r[0], r[1], r[2], r[3]) ? 1 : 0) - hov[i]) * step(0.5f);
@@ -2764,10 +2839,13 @@ public class Delvia implements ClientModInitializer {
             String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
             center(ctx, time, w - 20, bot, 0.9f, 0xFF9EA0AC);
             m.popMatrix();
+            pollUpdate();
+            updateBanner(ctx, width, 36);
         }
 
         @Override
         public boolean mouseClicked(Click click, boolean doubled) {
+            if (click.button() == 0 && updateClick(click.x(), click.y())) return true;
             boolean back = click.button() == 1;
             if (click.button() != 0 && !back) return false;
             for (int i = 0; i < 8; i++) {
